@@ -377,3 +377,4 @@
 "Mocha" = "Mocka";
 "System" = "System";
 "Custom" = "Anpassad";
+"%lld words • %lld min read" = "%lld ord • %lld min läsning";

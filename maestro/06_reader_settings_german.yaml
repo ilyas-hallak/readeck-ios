@@ -1,0 +1,37 @@
+appId: de.ilyashallak.readeck
+---
+# Opens the reader settings from the article menu in German and checks labels
+# that used to stay English in every language.
+- launchApp:
+    clearState: true
+    arguments:
+      e2eEndpoint: "${E2E_ENDPOINT}"
+      e2eOAuthAccessToken: "${E2E_ACCESS_TOKEN}"
+      e2eOAuthClientId: "${E2E_CLIENT_ID}"
+      AppleLanguages: "(de)"
+      AppleLocale: "de_DE"
+- runFlow:
+    when:
+      visible:
+        id: "releaseNotes.doneButton"
+    commands:
+      - tapOn:
+          id: "releaseNotes.doneButton"
+- runFlow: subflows/dismiss_paste_dialog.yaml
+- tapOn:
+    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+- assertVisible: ".*Wörter • .* Min. Lesezeit"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.readerSettings"
+- assertVisible: "Farbschema"
+- assertVisible: "Nachtblau"
+- assertVisible: "Eigene"
+- takeScreenshot: reader_settings_de_top
+- scrollUntilVisible:
+    element: "Artikelzusammenfassung ausblenden"
+    direction: DOWN
+- assertVisible: "Sichtbarkeit"
+- assertVisible: "Titelbild ausblenden"
+- takeScreenshot: reader_settings_de_visibility

@@ -398,3 +398,4 @@
 "Mocha" = "Mokka";
 "System" = "System";
 "Custom" = "Eigene";
+"%lld words • %lld min read" = "%lld Wörter • %lld Min. Lesezeit";
