@@ -136,7 +136,7 @@ struct ArticleSummaryCardView: View {
     private var onDeviceHint: some View {
         HStack(spacing: 4) {
             Image(systemName: "lock.fill")
-            Text("Summarized on-device. Nothing leaves your device.".localized)
+            Text("Runs on your device. Nothing leaves it.".localized)
         }
         .font(.caption2)
         .foregroundColor(textColor.opacity(0.6))
