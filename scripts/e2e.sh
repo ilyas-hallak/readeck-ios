@@ -95,7 +95,8 @@ fetch_credentials() {
     fi
     log "Fetching demo credentials via asc"
     local details
-    details="$(asc --profile "$ASC_PROFILE" review details-for-version --version-id "$ASC_VERSION_ID")"
+    # asc redacts the password unless asked for it explicitly.
+    details="$(asc --profile "$ASC_PROFILE" review details-for-version --version-id "$ASC_VERSION_ID" --include-sensitive 2>/dev/null)"
     DEMO_USER="$(echo "$details" | json_get "d['data']['attributes']['demoAccountName']")"
     DEMO_PASSWORD="$(echo "$details" | json_get "d['data']['attributes']['demoAccountPassword']")"
 }
