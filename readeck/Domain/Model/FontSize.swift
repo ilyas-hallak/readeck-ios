@@ -20,7 +20,7 @@ enum FontSize: String, CaseIterable {
         case .medium: return "M"
         case .large: return "L"
         case .extraLarge: return "XL"
-        case .custom: return "Custom"
+        case .custom: return "Custom".localized
         }
     }
 

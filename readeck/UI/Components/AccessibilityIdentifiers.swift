@@ -25,6 +25,7 @@ enum AccessibilityID {
     enum Reader {
         static let menuButton = "reader.menuButton"
         static let shareMenuItem = "reader.menu.share"
+        static let readerSettingsMenuItem = "reader.menu.readerSettings"
         static let archiveMenuItem = "reader.menu.archive"
     }
 

@@ -290,6 +290,7 @@ struct ArticleReaderLegacyView: View {
                     } label: {
                         Label("Reader Settings".localized, systemImage: "textformat.size")
                     }
+                    .accessibilityIdentifier(AccessibilityID.Reader.readerSettingsMenuItem)
 
                     Divider()
 
@@ -514,7 +515,7 @@ struct ArticleReaderLegacyView: View {
                 metaRow(icon: "calendar", text: formatDate(viewModel.bookmarkDetail.created))
             }
             if viewModel.showWordCount {
-                metaRow(icon: "textformat", text: "\(viewModel.bookmarkDetail.wordCount ?? 0) words • \(viewModel.bookmarkDetail.readingTime ?? 0) min read")
+                metaRow(icon: "textformat", text: String(format: "%lld words • %lld min read".localized, viewModel.bookmarkDetail.wordCount ?? 0, viewModel.bookmarkDetail.readingTime ?? 0))
             }
 
             // Labels section
