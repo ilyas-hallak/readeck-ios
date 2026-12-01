@@ -192,6 +192,7 @@
 "Generating summary..." = "Generating summary...";
 "Retry" = "Retry";
 "Language" = "Language";
+"Runs on your device. Nothing leaves it." = "Runs on your device. Nothing leaves it.";
 "AI summarization is not available on this device." = "AI summarization is not available on this device.";
 "No article content to summarize." = "No article content to summarize.";
 "Delete this bookmark?" = "Delete this bookmark?";
