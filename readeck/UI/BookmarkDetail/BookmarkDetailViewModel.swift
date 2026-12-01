@@ -62,7 +62,7 @@ final class BookmarkDetailViewModel {
         }
     }
 
-    /// The server sends the mail when it can, otherwise the article goes into a local mail draft.
+    /// Server mail needs the email feature and a connection, everything else goes into a local draft.
     func emailShareMode(isOnline: Bool) -> EmailShareMode {
         canSendByEmail && isOnline ? .server : .localDraft
     }
@@ -87,7 +87,6 @@ final class BookmarkDetailViewModel {
         return url
     }
 
-    /// Subject and body for a local mail draft, with the original link of the article.
     func prepareMailDraft() -> MailDraft? {
         guard let url = prepareOriginalLinkShare() else { return nil }
         return MailDraft(subject: bookmarkDetail.title, body: url.absoluteString)
