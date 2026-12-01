@@ -1,0 +1,17 @@
+appId: de.ilyashallak.readeck
+---
+# The demo server has no mail host, so "Send by Email" used to be hidden.
+# It now shows up and falls back to a local draft. The draft itself is system
+# UI (Mail, or a mailto link without a Mail account), so the flow stops there.
+- runFlow: subflows/launch_signed_in.yaml
+- tapOn:
+    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.share"
+- assertVisible:
+    id: "shareSheet.option.email"
+    enabled: true
+- takeScreenshot: share_sheet_email_fallback
+- back
