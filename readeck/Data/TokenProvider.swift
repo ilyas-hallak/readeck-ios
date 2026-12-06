@@ -119,6 +119,7 @@ actor KeychainTokenProvider: TokenProvider {
                 urlRequest.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
                 urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
                 urlRequest.httpBody = formBody.data(using: .utf8)
+                HTTPHeadersHelper.shared.applyCustomHeaders(to: &urlRequest)
 
                 let (data, response) = try await session.data(for: urlRequest)
 

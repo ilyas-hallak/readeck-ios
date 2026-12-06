@@ -78,6 +78,7 @@ final class ProfileApiClient: PProfileApiClient {
         }
 
         request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
+        HTTPHeadersHelper.shared.applyCustomHeaders(to: &request)
 
         return request
     }
