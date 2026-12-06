@@ -10,6 +10,10 @@
 import Foundation
 
 enum ArticleHTMLSanitizer {
+    /// Whitespace before an attribute. A plain `\s*` is retried from every character of a
+    /// long whitespace run, which is quadratic and froze the reader for many seconds.
+    private static let attribute = #"(?<=\S)\s+"#
+
     /// Removes markup that is harmless in a regular browser but hurts inside the
     /// reader's web view: attributes that trigger spurious navigation/click events,
     /// IDs that bloat the DOM, and invalid nesting that breaks layout.
@@ -18,13 +22,13 @@ enum ArticleHTMLSanitizer {
 
         return removeUnreferencedIDs(from: html, keeping: anchored)
             // Remove Google attributes that cause navigation events
-            .replacingOccurrences(of: #"\s*jsaction="[^"]*""#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"\s*jscontroller="[^"]*""#, with: "", options: .regularExpression)
-            .replacingOccurrences(of: #"\s*jsname="[^"]*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: attribute + #"jsaction="[^"]*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: attribute + #"jscontroller="[^"]*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: attribute + #"jsname="[^"]*""#, with: "", options: .regularExpression)
             // Remove tabindex from non-interactive elements
-            .replacingOccurrences(of: #"\s*tabindex="[^"]*""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: attribute + #"tabindex="[^"]*""#, with: "", options: .regularExpression)
             // Remove role=button from figures (causes false click targets)
-            .replacingOccurrences(of: #"\s*role="button""#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: attribute + #"role="button""#, with: "", options: .regularExpression)
             // Fix invalid nested <p> tags inside <pre><span>
             .replacingOccurrences(of: #"<pre><span[^>]*>([^<]*)<p>"#, with: "<pre><span>$1\n", options: .regularExpression)
             .replacingOccurrences(of: #"</p>([^<]*)</span></pre>"#, with: "\n$1</span></pre>", options: .regularExpression)
@@ -43,7 +47,7 @@ enum ArticleHTMLSanitizer {
     /// never styles or scripts against them, but removing a jump target breaks
     /// in-document navigation, so referenced ones stay.
     private static func removeUnreferencedIDs(from html: String, keeping referenced: Set<String>) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"\s*id="([^"]*)""#) else { return html }
+        guard let regex = try? NSRegularExpression(pattern: attribute + #"id="([^"]*)""#) else { return html }
 
         let full = NSRange(html.startIndex..., in: html)
         var result = ""
