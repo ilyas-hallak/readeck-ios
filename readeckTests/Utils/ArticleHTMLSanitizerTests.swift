@@ -86,4 +86,21 @@ struct ArticleHTMLSanitizerTests {
         let expected = ##"<a href="#toc">Top</a><h2 id="toc">Contents</h2><p>Text</p>"##
         #expect(ArticleHTMLSanitizer.sanitize(html) == expected)
     }
+
+    @Test("Handles long whitespace runs quickly and leaves them intact")
+    func handlesLongWhitespaceRuns() {
+        let blank = String(repeating: "\n        ", count: 1_000)
+        let html = #"<div id="a">Text</div>"# + blank + "</section>"
+        let clock = ContinuousClock()
+        var result = ""
+        let elapsed = clock.measure { result = ArticleHTMLSanitizer.sanitize(html) }
+        #expect(result == "<div>Text</div>" + blank + "</section>")
+        #expect(elapsed < .seconds(1))
+    }
+
+    @Test("Does not cut the id part out of other attributes such as data-id")
+    func keepsDataIdAttribute() {
+        let html = #"<div data-id="42">Text</div>"#
+        #expect(ArticleHTMLSanitizer.sanitize(html) == html)
+    }
 }
