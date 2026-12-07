@@ -4,6 +4,25 @@ Thanks for using the Readeck iOS app! Below are the release notes for each versi
 
 **AppStore:** The App is now in the App Store! [Get it here](https://apps.apple.com/de/app/readeck/id6748764703) for all TestFlight users. If you wish a more stable Version, please download it from there. Or you can continue using TestFlight for the latest features.
 
+## Version 3.3.1
+
+### Summaries
+
+- The summary card now says that it **runs on your device** and nothing leaves it
+
+### Sharing
+
+- **Send by Email is always available**: when your server can't send mail, or you're offline, it opens a draft with the title and link in your mail app
+
+### Reader
+
+- Articles with **long blank stretches open instantly** instead of hanging on "Loading article..." for many seconds, thanks to @lucassz
+- Reader settings, color theme names and the word count line are now translated into German and Swedish
+
+### Login
+
+- Custom headers, e.g. for Cloudflare Access, are now also sent when loading your profile and refreshing the login, so the first sign-in behind Cloudflare Access works, thanks to @lucassz
+
 ## Version 3.3.0
 
 ### Summaries
