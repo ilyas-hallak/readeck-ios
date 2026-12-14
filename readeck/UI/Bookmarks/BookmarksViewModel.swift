@@ -17,6 +17,9 @@ final class BookmarksViewModel {
     var isLoading = false
     var isInitialLoading = true
     var errorMessage: String?
+    /// A failed swipe or menu action, shown as an alert. Kept apart from `errorMessage`,
+    /// which replaces the list when it fails to load.
+    var actionErrorMessage: String?
     var isNetworkError = false
     var currentState: BookmarkState = .unread
     var currentType = [BookmarkType.article]
@@ -330,7 +333,11 @@ final class BookmarksViewModel {
 
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
-            errorMessage = "Error archiving bookmark"
+            logger.error("❌ Failed to change archive status: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not change the archive status. Check your connection and try again.",
+                comment: "Archive error"
+            )
         }
     }
 
@@ -343,7 +350,11 @@ final class BookmarksViewModel {
 
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
-            errorMessage = "Error marking bookmark"
+            logger.error("❌ Failed to change favorite status: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not change the favorite status. Check your connection and try again.",
+                comment: "Favorite error"
+            )
         }
     }
 
@@ -374,7 +385,11 @@ final class BookmarksViewModel {
 
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
-            errorMessage = "Error resetting reading progress"
+            logger.error("❌ Failed to reset read progress: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not reset the reading progress. Check your connection and try again.",
+                comment: "Reset progress error"
+            )
         }
     }
 
@@ -450,14 +465,12 @@ final class BookmarksViewModel {
                 bookmarks?.bookmarks.removeAll { $0.id == bookmark.id }
             }
         } catch {
-            // If delete fails, restore the bookmark
-            await MainActor.run {
-                errorMessage = "Error deleting bookmark"
-                if var currentBookmarks = bookmarks?.bookmarks {
-                    currentBookmarks.insert(bookmark, at: 0)
-                    bookmarks?.bookmarks = currentBookmarks
-                }
-            }
+            // The row was never removed, a pending delete only overlays it, so it simply stays.
+            logger.error("❌ Failed to delete bookmark: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not delete the bookmark. Check your connection and try again.",
+                comment: "Bookmark delete error"
+            )
         }
     }
 

@@ -28,6 +28,9 @@ final class BookmarkDetailViewModel {
     var isLoading = false
     var isLoadingArticle = true
     var errorMessage: String?
+    /// A failed change (archive, favorite, highlight), shown as an alert. Kept apart from
+    /// `errorMessage`, which describes the article's load state.
+    var actionErrorMessage: String?
     var settings: Settings?
     var readProgress = 0
     var selectedAnnotationId: String?
@@ -391,7 +394,6 @@ final class BookmarkDetailViewModel {
 
     func archiveBookmark(id: String, isArchive: Bool = true) async {
         isLoading = true
-        errorMessage = nil
         do {
             try await updateBookmarkUseCase.toggleArchive(bookmarkId: id, isArchived: isArchive)
             bookmarkDetail.isArchived = isArchive
@@ -403,14 +405,17 @@ final class BookmarkDetailViewModel {
                 )
             }
         } catch {
-            errorMessage = "Error archiving bookmark"
+            Logger.viewModel.error("❌ Failed to change archive status: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not change the archive status. Check your connection and try again.",
+                comment: "Archive error"
+            )
         }
         isLoading = false
     }
 
     func deleteBookmark(id: String) async -> Bool {
         isLoading = true
-        errorMessage = nil
         do {
             try await deleteBookmarkUseCase.execute(bookmarkId: id)
             isLoading = false
@@ -421,7 +426,11 @@ final class BookmarkDetailViewModel {
             )
             return true
         } catch {
-            errorMessage = "Error deleting bookmark"
+            Logger.viewModel.error("❌ Failed to delete bookmark: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not delete the bookmark. Check your connection and try again.",
+                comment: "Bookmark delete error"
+            )
             isLoading = false
             return false
         }
@@ -450,13 +459,16 @@ final class BookmarkDetailViewModel {
 
     func toggleFavorite(id: String) async {
         isLoading = true
-        errorMessage = nil
         do {
             let newValue = !bookmarkDetail.isMarked
             try await updateBookmarkUseCase.toggleFavorite(bookmarkId: id, isMarked: newValue)
             bookmarkDetail.isMarked = newValue
         } catch {
-            errorMessage = "Error updating favorite status"
+            Logger.viewModel.error("❌ Failed to change favorite status: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not change the favorite status. Check your connection and try again.",
+                comment: "Favorite error"
+            )
         }
         isLoading = false
     }
@@ -467,7 +479,8 @@ final class BookmarkDetailViewModel {
             do {
                 try await updateBookmarkUseCase.updateReadProgress(bookmarkId: id, progress: progress, anchor: anchor)
             } catch {
-                // ignore error in this case
+                // No alert, this runs on every scroll pause.
+                Logger.viewModel.error("❌ Failed to save read progress: \(error.localizedDescription)")
             }
         }
     }
@@ -505,9 +518,12 @@ final class BookmarkDetailViewModel {
             Logger.viewModel.error("❌ Failed to create annotation: \(error.localizedDescription)")
             // Check for specific error messages from server
             if error.localizedDescription.contains("overlapping") {
-                errorMessage = NSLocalizedString("This text overlaps with an existing highlight", comment: "Overlapping annotation error")
+                actionErrorMessage = NSLocalizedString("This text overlaps with an existing highlight", comment: "Overlapping annotation error")
             } else {
-                errorMessage = NSLocalizedString("Error creating highlight", comment: "Generic annotation error")
+                actionErrorMessage = NSLocalizedString(
+                    "Could not save the highlight. Check your connection and try again.",
+                    comment: "Generic annotation error"
+                )
             }
         }
     }
@@ -522,7 +538,10 @@ final class BookmarkDetailViewModel {
             return true
         } catch {
             Logger.viewModel.error("❌ Failed to delete annotation: \(error.localizedDescription)")
-            errorMessage = NSLocalizedString("Error removing highlight", comment: "Annotation delete error")
+            actionErrorMessage = NSLocalizedString(
+                "Could not remove the highlight. Check your connection and try again.",
+                comment: "Annotation delete error"
+            )
             return false
         }
     }

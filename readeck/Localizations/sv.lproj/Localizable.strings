@@ -78,7 +78,6 @@
 "Enter your Readeck server details to get started." = "Ange dina Readeck-serveruppgifter för att komma igång.";
 "Error" = "Fel";
 "Error: %@" = "Fel: %@";
-"Error removing highlight" = "Kunde inte ta bort markeringen";
 "Export as PDF" = "Exportera som PDF";
 "Exporting PDF..." = "Exporterar PDF...";
 "Favorite" = "Favorit";
@@ -379,3 +378,12 @@
 "System" = "System";
 "Custom" = "Anpassad";
 "%lld words • %lld min read" = "%lld ord • %lld min läsning";
+
+/* Failed changes (reader and bookmark list) */
+"Could not change the archive status. Check your connection and try again." = "Kunde inte ändra arkivstatus. Kontrollera anslutningen och försök igen.";
+"Could not change the favorite status. Check your connection and try again." = "Kunde inte ändra favoritstatus. Kontrollera anslutningen och försök igen.";
+"Could not save the highlight. Check your connection and try again." = "Kunde inte spara markeringen. Kontrollera anslutningen och försök igen.";
+"Could not remove the highlight. Check your connection and try again." = "Kunde inte ta bort markeringen. Kontrollera anslutningen och försök igen.";
+"Could not delete the bookmark. Check your connection and try again." = "Kunde inte ta bort bokmärket. Kontrollera anslutningen och försök igen.";
+"Could not reset the reading progress. Check your connection and try again." = "Kunde inte återställa läsförloppet. Kontrollera anslutningen och försök igen.";
+"This text overlaps with an existing highlight" = "Texten överlappar en befintlig markering";

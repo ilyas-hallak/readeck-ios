@@ -6,8 +6,6 @@ private struct HighlightRemovalDialog: ViewModifier {
     let bookmarkId: String
     let viewModel: BookmarkDetailViewModel
 
-    @State private var showingError = false
-
     func body(content: Content) -> some View {
         content
             // An alert and not a confirmation dialog, which iOS 26 shows as a popover pointing at
@@ -26,11 +24,6 @@ private struct HighlightRemovalDialog: ViewModifier {
                     Text(text)
                 }
             }
-            .alert("Error".localized, isPresented: $showingError) {
-                Button("OK".localized, role: .cancel) {}
-            } message: {
-                Text(viewModel.errorMessage ?? "")
-            }
             .onDisappear {
                 // Highlights of a closed article must not be undone from another screen.
                 viewModel.discardHighlightUndo()
@@ -44,12 +37,10 @@ private struct HighlightRemovalDialog: ViewModifier {
         )
     }
 
+    /// A failure surfaces through the reader's action error alert.
     private func remove(_ annotationId: String) {
         Task {
-            let succeeded = await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotationId)
-            if !succeeded {
-                showingError = true
-            }
+            await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotationId)
         }
     }
 }
