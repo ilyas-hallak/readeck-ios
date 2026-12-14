@@ -19,7 +19,6 @@ struct ArticleReaderView: View {
     @State private var showJumpToProgressButton = false
     @State private var scrollPosition = ScrollPosition(edge: .top)
     @State private var showingImageViewer = false
-    @State private var showingErrorAlert = false
     @State private var showingDeleteConfirmation = false
     @State private var showingArchiveConfirmation = false
     @State private var showingShareSheet = false
@@ -86,6 +85,7 @@ struct ArticleReaderView: View {
                 )
             }
             .highlightRemovalDialog(annotationId: $highlightToRemove, bookmarkId: bookmarkId, viewModel: viewModel)
+            .actionErrorAlert($viewModel.actionErrorMessage)
             .sheet(isPresented: $showingImageViewer) {
                 ImageViewerView(imageUrl: viewModel.bookmarkDetail.imageUrl)
             }
@@ -193,7 +193,7 @@ struct ArticleReaderView: View {
                         .frame(width: 52.0, height: 52.0)
                         .font(.system(size: 31))
                 }
-                .disabled(viewModel.isLoading)
+                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
                 .glassEffect()
 
                 Button(action: {
@@ -205,7 +205,7 @@ struct ArticleReaderView: View {
                         .frame(width: 52.0, height: 52.0)
                         .font(.system(size: 31))
                 }
-                .disabled(viewModel.isLoading)
+                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
                 .glassEffect()
                 .offset(x: -52.0, y: 0.0)
             }

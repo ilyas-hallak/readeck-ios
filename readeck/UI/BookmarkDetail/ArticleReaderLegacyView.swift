@@ -320,6 +320,7 @@ struct ArticleReaderLegacyView: View {
             )
         }
         .highlightRemovalDialog(annotationId: $highlightToRemove, bookmarkId: bookmarkId, viewModel: viewModel)
+        .actionErrorAlert($viewModel.actionErrorMessage)
         .sheet(isPresented: $showingImageViewer) {
             ImageViewerView(imageUrl: viewModel.bookmarkDetail.imageUrl)
         }
@@ -650,7 +651,7 @@ struct ArticleReaderLegacyView: View {
                     .padding(10)
                 }
                 .buttonStyle(.bordered)
-                .disabled(viewModel.isLoading)
+                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
 
                 // Archive button
                 Button(action: {
@@ -667,7 +668,7 @@ struct ArticleReaderLegacyView: View {
                     .padding(10)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(viewModel.isLoading)
+                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
             }
             if let error = viewModel.errorMessage {
                 Text(error)

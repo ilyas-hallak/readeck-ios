@@ -111,6 +111,7 @@ struct BookmarksView: View {
             ArticleReaderRouter(bookmarkId: bookmarkId)
                 .toolbar(.hidden, for: .tabBar)
         }
+        .actionErrorAlert($viewModel.actionErrorMessage)
         .sheet(item: $viewModel.showTagsBookmark) { bookmark in
             BookmarkLabelsView(bookmarkId: bookmark.id, initialLabels: bookmark.labels)
         }

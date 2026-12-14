@@ -78,7 +78,6 @@
 "Enter your Readeck server details to get started." = "Enter your Readeck server details to get started.";
 "Error" = "Error";
 "Error: %@" = "Error: %@";
-"Error removing highlight" = "Error removing highlight";
 "Export as PDF" = "Export as PDF";
 "Exporting PDF..." = "Exporting PDF...";
 "Favorite" = "Favorite";
@@ -379,3 +378,12 @@
 "System" = "System";
 "Custom" = "Custom";
 "%lld words • %lld min read" = "%lld words • %lld min read";
+
+/* Failed changes (reader and bookmark list) */
+"Could not change the archive status. Check your connection and try again." = "Could not change the archive status. Check your connection and try again.";
+"Could not change the favorite status. Check your connection and try again." = "Could not change the favorite status. Check your connection and try again.";
+"Could not save the highlight. Check your connection and try again." = "Could not save the highlight. Check your connection and try again.";
+"Could not remove the highlight. Check your connection and try again." = "Could not remove the highlight. Check your connection and try again.";
+"Could not delete the bookmark. Check your connection and try again." = "Could not delete the bookmark. Check your connection and try again.";
+"Could not reset the reading progress. Check your connection and try again." = "Could not reset the reading progress. Check your connection and try again.";
+"This text overlaps with an existing highlight" = "This text overlaps with an existing highlight";

@@ -329,34 +329,55 @@ struct BookmarksViewModelTests {
 
     // MARK: - Mutation Error Paths
 
-    @Test("Archive failure sets an error message")
+    @Test("Archive failure is reported as an action error, not as a list error (regression: Codeberg #54)")
     func toggleArchiveFailure() async {
         let (vm, factory) = createSUT()
         factory.mockUpdateBookmark.result = .failure(TestError.networkError)
 
         await vm.toggleArchive(bookmark: .mock)
 
-        #expect(vm.errorMessage == "Error archiving bookmark")
+        // errorMessage is only shown when the list is empty, so a failed swipe went unnoticed.
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not change the archive status. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
     }
 
-    @Test("Favorite failure sets an error message")
+    @Test("Favorite failure is reported as an action error, not as a list error (regression: Codeberg #54)")
     func toggleFavoriteFailure() async {
         let (vm, factory) = createSUT()
         factory.mockUpdateBookmark.result = .failure(TestError.networkError)
 
         await vm.toggleFavorite(bookmark: .mock)
 
-        #expect(vm.errorMessage == "Error marking bookmark")
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not change the favorite status. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
     }
 
-    @Test("Reset read progress failure sets an error message")
+    @Test("Reset read progress failure is reported as an action error")
     func resetReadProgressFailure() async {
         let (vm, factory) = createSUT()
         factory.mockUpdateBookmark.result = .failure(TestError.networkError)
 
         await vm.resetReadProgress(bookmark: .mock)
 
-        #expect(vm.errorMessage == "Error resetting reading progress")
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not reset the reading progress. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
+    }
+
+    @Test("A failed delete keeps the row once and reports an action error (regression: Codeberg #54)")
+    func deleteFailureKeepsSingleRow() async {
+        let (vm, factory) = createSUT()
+        let bookmark = bookmark(id: "a")
+        factory.mockGetBookmarks.result = .success(BookmarksPage(bookmarks: [bookmark], currentPage: 1, totalCount: 1, totalPages: 1, links: nil))
+        factory.mockDeleteBookmark.result = .failure(TestError.networkError)
+        await vm.loadBookmarks()
+
+        vm.deleteBookmarkWithUndo(bookmark: bookmark)
+        // Waits out the undo window, then the delete itself.
+        await vm.pendingDeletes[bookmark.id]?.deleteTask?.value
+
+        #expect(vm.bookmarks?.bookmarks.map(\.id) == ["a"])
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not delete the bookmark. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
     }
 
     // MARK: - Offline Fallback

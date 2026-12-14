@@ -191,7 +191,8 @@ struct BookmarkDetailViewModelTests {
         let success = await vm.deleteBookmark(id: "789")
 
         #expect(success == false)
-        #expect(vm.errorMessage == "Error deleting bookmark")
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not delete the bookmark. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
         #expect(vm.isLoading == false)
     }
 
@@ -416,14 +417,17 @@ struct BookmarkDetailViewModelTests {
         #expect(vm.bookmarkDetail.isArchived == false)
     }
 
-    @Test("Archive failure sets an error and leaves the flag untouched")
+    @Test("Archive failure is reported as an action error and leaves the flag untouched (regression: Codeberg #54)")
     func archiveBookmarkFailure() async {
         let (vm, factory) = createSUT()
         factory.mockUpdateBookmark.result = .failure(TestError.networkError)
 
         await vm.archiveBookmark(id: "456")
 
-        #expect(vm.errorMessage == "Error archiving bookmark")
+        // errorMessage drives the article's load state and the modern reader never showed it,
+        // so archiving offline failed without any feedback.
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not change the archive status. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
         #expect(vm.bookmarkDetail.isArchived == false)
         #expect(vm.isLoading == false)
     }
@@ -441,14 +445,15 @@ struct BookmarkDetailViewModelTests {
         #expect(vm.errorMessage == nil)
     }
 
-    @Test("Favorite failure sets an error and leaves the flag untouched")
+    @Test("Favorite failure is reported as an action error and leaves the flag untouched (regression: Codeberg #54)")
     func toggleFavoriteFailure() async {
         let (vm, factory) = createSUT()
         factory.mockUpdateBookmark.result = .failure(TestError.networkError)
 
         await vm.toggleFavorite(id: "456")
 
-        #expect(vm.errorMessage == "Error updating favorite status")
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not change the favorite status. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
         #expect(vm.bookmarkDetail.isMarked == false)
         #expect(vm.isLoading == false)
     }
@@ -481,14 +486,15 @@ struct BookmarkDetailViewModelTests {
         #expect(vm.errorMessage == nil)
     }
 
-    @Test("Annotation failure sets a generic error message")
+    @Test("Annotation failure is reported as an action error (regression: Codeberg #54)")
     func createAnnotationFailure() async {
         let (vm, factory) = createSUT()
         factory.mockCreateAnnotation.result = .failure(TestError.networkError)
 
         await vm.createAnnotation(bookmarkId: "456", color: "yellow", text: "highlighted", startOffset: 0, endOffset: 5, startSelector: "p", endSelector: "p")
 
-        #expect(vm.errorMessage == "Error creating highlight")
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not save the highlight. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
         #expect(vm.annotations.isEmpty)
     }
 
@@ -501,7 +507,7 @@ struct BookmarkDetailViewModelTests {
 
         await vm.createAnnotation(bookmarkId: "456", color: "yellow", text: "highlighted", startOffset: 0, endOffset: 5, startSelector: "p", endSelector: "p")
 
-        #expect(vm.errorMessage == "This text overlaps with an existing highlight")
+        #expect(vm.actionErrorMessage == NSLocalizedString("This text overlaps with an existing highlight", comment: ""))
     }
 
     @Test("Deleting an annotation removes it and pulls the updated HTML")
@@ -519,7 +525,7 @@ struct BookmarkDetailViewModelTests {
         #expect(vm.hasAnnotations == false)
     }
 
-    @Test("Delete failure keeps the annotation and sets an error message")
+    @Test("Delete failure keeps the annotation and reports an action error")
     func deleteAnnotationFailure() async {
         let (vm, factory) = createSUT()
         await createHighlight(on: vm, factory: factory)
@@ -528,7 +534,8 @@ struct BookmarkDetailViewModelTests {
         let removed = await vm.deleteAnnotation(bookmarkId: "456", annotationId: "annotation-1")
 
         #expect(removed == false)
-        #expect(vm.errorMessage == NSLocalizedString("Error removing highlight", comment: ""))
+        #expect(vm.actionErrorMessage == NSLocalizedString("Could not remove the highlight. Check your connection and try again.", comment: ""))
+        #expect(vm.errorMessage == nil)
         #expect(vm.annotations.count == 1)
     }
 

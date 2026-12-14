@@ -82,7 +82,6 @@
 "Enter your Readeck server details to get started." = "Readeck-Server-Details eingeben, um zu beginnen.";
 "Error" = "Fehler";
 "Error: %@" = "Fehler: %@";
-"Error removing highlight" = "Markierung konnte nicht entfernt werden";
 "Export as PDF" = "Als PDF exportieren";
 "Exporting PDF..." = "PDF wird erstellt...";
 "Favorite" = "Favorit";
@@ -400,3 +399,12 @@
 "System" = "System";
 "Custom" = "Eigene";
 "%lld words • %lld min read" = "%lld Wörter • %lld Min. Lesezeit";
+
+/* Failed changes (reader and bookmark list) */
+"Could not change the archive status. Check your connection and try again." = "Archivstatus konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut.";
+"Could not change the favorite status. Check your connection and try again." = "Favoritenstatus konnte nicht geändert werden. Prüfe deine Verbindung und versuche es erneut.";
+"Could not save the highlight. Check your connection and try again." = "Markierung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.";
+"Could not remove the highlight. Check your connection and try again." = "Markierung konnte nicht entfernt werden. Prüfe deine Verbindung und versuche es erneut.";
+"Could not delete the bookmark. Check your connection and try again." = "Lesezeichen konnte nicht gelöscht werden. Prüfe deine Verbindung und versuche es erneut.";
+"Could not reset the reading progress. Check your connection and try again." = "Lesefortschritt konnte nicht zurückgesetzt werden. Prüfe deine Verbindung und versuche es erneut.";
+"This text overlaps with an existing highlight" = "Dieser Text überschneidet sich mit einer bestehenden Markierung";

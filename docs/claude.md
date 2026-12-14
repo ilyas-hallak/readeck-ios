@@ -74,7 +74,7 @@ readeck/
 - ✅ Search functionality
 - ✅ Tag/label management
 - ✅ Reading progress tracking
-- ✅ Offline support with auto-sync when reconnected
+- ✅ Offline reading of cached articles, bookmarks added offline sync when reconnected
 - ✅ Text-to-speech (Read Aloud feature)
 
 ### Planned Features (v1.1.0)
@@ -230,10 +230,9 @@ if UIDevice.isPhone {
 ## Offline Support
 
 ### Local Storage
-- CoreData for offline bookmark storage
-- Automatic sync when connection restored
-- Queue system for offline operations
-- Conflict resolution strategies
+- CoreData caches bookmarks and article HTML for offline reading
+- Bookmarks added offline are stored as `ArticleURLEntity` and sent by `OfflineSyncManager` once the connection is back
+- That is the only queued write today. Progress, archive, favorite, labels and highlights go straight to the API and fail offline, the UI shows an error or disables the action (see Codeberg #54 for the planned queue)
 
 ### Sync Strategy
 - Background sync when app becomes active
