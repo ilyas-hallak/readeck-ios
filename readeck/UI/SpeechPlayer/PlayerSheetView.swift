@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PlayerSheetView: View {
     var viewModel: SpeechPlayerViewModel
-    @State private var seekPosition: Double? = nil
+    @State private var seekPosition: Double?
     @State private var isSeeking = false
 
     var body: some View {
@@ -27,7 +27,7 @@ struct PlayerSheetView: View {
             if let imageUrl = viewModel.currentItem?.imageUrl,
                let url = URL(string: imageUrl) {
                 AsyncImage(url: url) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
+                    image.resizable().scaledToFill()
                 } placeholder: {
                     coverPlaceholder
                 }
@@ -78,15 +78,14 @@ struct PlayerSheetView: View {
                         isSeeking = true
                     }
                 ),
-                in: 0...1,
-                onEditingChanged: { editing in
-                    if !editing, let position = seekPosition {
-                        viewModel.seekToPosition(position)
-                        seekPosition = nil
-                        isSeeking = false
-                    }
+                in: 0...1
+            ) { editing in
+                if !editing, let position = seekPosition {
+                    viewModel.seekToPosition(position)
+                    seekPosition = nil
+                    isSeeking = false
                 }
-            )
+            }
             .accentColor(.accentColor)
 
             HStack {
@@ -151,11 +150,11 @@ struct PlayerSheetView: View {
                     .foregroundColor(.secondary)
                 Spacer()
                 Picker("Speed", selection: Binding(
-                    get: { viewModel.rate },
-                    set: { viewModel.setRate($0) }
+                    get: { viewModel.speedMultiplier },
+                    set: { viewModel.setSpeedMultiplier($0) }
                 )) {
-                    ForEach([Float(0.25), 0.5, 0.75, 1.0, 1.25], id: \.self) { value in
-                        Text(String(format: "%.2gx", value)).tag(value)
+                    ForEach(SpeechSpeed.availableMultipliers, id: \.self) { value in
+                        Text(SpeechSpeed.label(forMultiplier: value)).tag(value)
                     }
                 }
                 .pickerStyle(.menu)
