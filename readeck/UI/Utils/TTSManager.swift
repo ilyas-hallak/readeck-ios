@@ -17,7 +17,7 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
     var currentUtteranceIndex = 0
     var articleProgress = 0.0
     var volume: Float = 1.0
-    var rate: Float = 0.5
+    var speedMultiplier: Float = SpeechSpeed.defaultMultiplier
 
     var currentCharacterIndex = 0
     var totalCharacterCount = 0
@@ -116,7 +116,7 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
 
         let utterance = AVSpeechUtterance(string: textToSpeak)
         utterance.voice = voiceManager.getVoice(for: language)
-        utterance.rate = rate
+        utterance.rate = SpeechSpeed.rate(forMultiplier: speedMultiplier)
         utterance.pitchMultiplier = 1.0
         utterance.volume = volume
         synthesizer.speak(utterance)
@@ -146,8 +146,8 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
         restartIfSpeaking()
     }
 
-    func setRate(_ newRate: Float) {
-        rate = newRate
+    func setSpeedMultiplier(_ newMultiplier: Float) {
+        speedMultiplier = newMultiplier
         saveSettings()
         restartIfSpeaking()
     }
@@ -168,15 +168,22 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
         if let savedVolume = defaults.value(forKey: "tts_volume") as? Float {
             volume = savedVolume
         }
-        if let savedRate = defaults.value(forKey: "tts_rate") as? Float {
-            rate = savedRate
+        if let savedMultiplier = defaults.value(forKey: "tts_speed_multiplier") as? Float {
+            speedMultiplier = savedMultiplier
+        } else if let legacyRate = defaults.value(forKey: "tts_rate") as? Float {
+            // Pre-fix installs stored the raw engine rate and showed it
+            // directly as "<rate>x". Map it to the closest real multiplier
+            // so the saved speed doesn't suddenly double after the update.
+            speedMultiplier = SpeechSpeed.closestMultiplier(forLegacyRate: legacyRate)
+            defaults.set(speedMultiplier, forKey: "tts_speed_multiplier")
+            defaults.removeObject(forKey: "tts_rate")
         }
     }
 
     private func saveSettings() {
         let defaults = UserDefaults.standard
         defaults.set(volume, forKey: "tts_volume")
-        defaults.set(rate, forKey: "tts_rate")
+        defaults.set(speedMultiplier, forKey: "tts_speed_multiplier")
     }
 
     // MARK: - Seek
@@ -208,9 +215,8 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func estimatedCharactersPerSecond() -> Double {
-        // AVSpeechUtterance rate 0.5 ≈ natural speaking ≈ 15 chars/sec
-        // Scale linearly: rate 0.25 ≈ 7.5, rate 1.0 ≈ 30
-        Double(rate) * 30.0
+        // 1x (normal speaking speed) ≈ 15 chars/sec, scaled with the multiplier.
+        Double(speedMultiplier) * 15.0
     }
 
     func estimatedDuration(for totalChars: Int) -> TimeInterval {
