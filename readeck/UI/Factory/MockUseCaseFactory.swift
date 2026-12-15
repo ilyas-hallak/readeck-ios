@@ -162,6 +162,10 @@ final class MockUseCaseFactory: UseCaseFactory {
     func makeClearCacheUseCase() -> PClearCacheUseCase {
         MockClearCacheUseCase()
     }
+
+    func makeSyncPendingBookmarkChangesUseCase() -> PSyncPendingBookmarkChangesUseCase {
+        MockSyncPendingBookmarkChangesUseCase()
+    }
 }
 
 
@@ -232,10 +236,25 @@ final class MockUpdateBookmarkUseCase: PUpdateBookmarkUseCase {
     func toggleFavorite(bookmarkId: String, isMarked: Bool) async throws {}
     func markAsDeleted(bookmarkId: String) async throws {}
     func updateReadProgress(bookmarkId: String, progress: Int, anchor: String?) async throws {}
+    func resetReadProgress(bookmarkId: String) async throws {}
     func updateTitle(bookmarkId: String, title: String) async throws {}
     func updateLabels(bookmarkId: String, labels: [String]) async throws {}
     func addLabels(bookmarkId: String, labels: [String]) async throws {}
     func removeLabels(bookmarkId: String, labels: [String]) async throws {}
+}
+
+final class MockSyncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase {
+    private let count = Mutex(0)
+    var pendingCountValue: Int {
+        get { count.withLock { $0 } }
+        set { count.withLock { $0 = newValue } }
+    }
+
+    func pendingCount() async -> Int {
+        pendingCountValue
+    }
+
+    func sync() async {}
 }
 
 final class MockSaveSettingsUseCase: PSaveSettingsUseCase {
