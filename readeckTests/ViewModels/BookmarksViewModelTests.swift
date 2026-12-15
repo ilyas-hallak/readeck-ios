@@ -433,4 +433,29 @@ struct BookmarksViewModelTests {
         #expect(forced == [false, true, false])
         sub.cancel()
     }
+
+    // MARK: - Pending changes
+
+    @Test("The pending changes count loads on init")
+    func pendingChangesCountLoadsOnInit() async {
+        let factory = TestUseCaseFactory()
+        factory.mockSyncPendingBookmarkChanges.pendingCountValue = 3
+
+        let vm = BookmarksViewModel(factory)
+
+        while vm.pendingChangesCount != 3 { await Task.yield() }
+        #expect(vm.pendingChangesCount == 3)
+    }
+
+    @Test("The pending changes count refreshes when the queue changes")
+    func pendingChangesCountRefreshesOnNotification() async {
+        let (vm, factory) = createSUT()
+        while vm.pendingChangesCount != 0 { await Task.yield() }
+
+        factory.mockSyncPendingBookmarkChanges.pendingCountValue = 2
+        NotificationCenter.default.post(name: .pendingBookmarkChangesDidChange, object: nil)
+
+        while vm.pendingChangesCount != 2 { await Task.yield() }
+        #expect(vm.pendingChangesCount == 2)
+    }
 }

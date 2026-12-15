@@ -14,6 +14,7 @@
 "%lld articles in the queue" = "%lld Artikel in der Warteschlange";
 "%lld bookmark%@ synced successfully" = "%1$lld Lesezeichen%2$@ erfolgreich synchronisiert";
 "%lld bookmark%@ waiting for sync" = "%1$lld Lesezeichen%2$@ warten auf Synchronisation";
+"%lld changes waiting to sync" = "%lld Änderungen warten auf Sync";
 "%lld min" = "%lld Min";
 "%lld." = "%lld.";
 "%lld/%lld" = "%1$lld/%2$lld";

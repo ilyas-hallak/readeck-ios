@@ -443,19 +443,29 @@ struct BookmarksView: View {
 
     @ViewBuilder
     private var connectionBanner: some View {
-        if appSettings.isServerBackOnline {
-            ConnectionBanner(systemImage: "wifi", message: "You're back online.", actionTitle: "Go Online") {
-                viewModel.goOnline()
+        VStack(spacing: 0) {
+            if appSettings.isServerBackOnline {
+                ConnectionBanner(systemImage: "wifi", message: "You're back online.", actionTitle: "Go Online") {
+                    viewModel.goOnline()
+                }
+            } else if !appSettings.isNetworkConnected, viewModel.bookmarks?.bookmarks.isEmpty == false {
+                ConnectionBanner(systemImage: "wifi.slash", message: "Offline mode, showing cached articles.")
+            } else if slowLoading.isSlow {
+                ConnectionBanner(
+                    systemImage: "wifi.exclamationmark",
+                    message: "Your connection seems very slow or offline.",
+                    actionTitle: "Go Offline"
+                ) {
+                    viewModel.goOffline()
+                }
             }
-        } else if !appSettings.isNetworkConnected, viewModel.bookmarks?.bookmarks.isEmpty == false {
-            ConnectionBanner(systemImage: "wifi.slash", message: "Offline mode, showing cached articles.")
-        } else if slowLoading.isSlow {
-            ConnectionBanner(
-                systemImage: "wifi.exclamationmark",
-                message: "Your connection seems very slow or offline.",
-                actionTitle: "Go Offline"
-            ) {
-                viewModel.goOffline()
+
+            // Subtle, global: no per-article marker, just a count of what's still queued.
+            if viewModel.pendingChangesCount > 0 {
+                ConnectionBanner(
+                    systemImage: "arrow.triangle.2.circlepath",
+                    message: "\(viewModel.pendingChangesCount) changes waiting to sync"
+                )
             }
         }
     }

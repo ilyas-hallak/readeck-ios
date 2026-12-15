@@ -13,6 +13,7 @@
 "%lld articles in the queue" = "%lld articles in the queue";
 "%lld bookmark%@ synced successfully" = "%1$lld bookmark%2$@ synced successfully";
 "%lld bookmark%@ waiting for sync" = "%1$lld bookmark%2$@ waiting for sync";
+"%lld changes waiting to sync" = "%lld changes waiting to sync";
 "%lld min" = "%lld min";
 "%lld." = "%lld.";
 "%lld/%lld" = "%1$lld/%2$lld";
