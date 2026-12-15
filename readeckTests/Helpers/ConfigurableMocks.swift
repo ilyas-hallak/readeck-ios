@@ -46,6 +46,7 @@ class ConfigurableUpdateBookmarkUseCase: PUpdateBookmarkUseCase, @unchecked Send
     var toggleFavoriteCalled = false
     var updateProgressCalled = false
     var lastProgressValue: Int?
+    var resetProgressCalled = false
 
     func execute(bookmarkId: String, updateRequest: BookmarkUpdateRequest) async throws { try result.get() }
     func toggleArchive(bookmarkId: String, isArchived: Bool) async throws {
@@ -62,10 +63,32 @@ class ConfigurableUpdateBookmarkUseCase: PUpdateBookmarkUseCase, @unchecked Send
         lastProgressValue = progress
         try result.get()
     }
+    func resetReadProgress(bookmarkId: String) async throws {
+        resetProgressCalled = true
+        try result.get()
+    }
     func updateTitle(bookmarkId: String, title: String) async throws { try result.get() }
     func updateLabels(bookmarkId: String, labels: [String]) async throws { try result.get() }
     func addLabels(bookmarkId: String, labels: [String]) async throws { try result.get() }
     func removeLabels(bookmarkId: String, labels: [String]) async throws { try result.get() }
+}
+
+final class StubPendingBookmarkChangesRepository: PPendingBookmarkChangesRepository, @unchecked Sendable {
+    var changes: [String: PendingBookmarkChange] = [:]
+    private(set) var enqueuedChanges: [(change: BookmarkChange, bookmarkId: String)] = []
+    private(set) var syncCallCount = 0
+
+    func enqueue(_ change: BookmarkChange, bookmarkId: String) async throws {
+        enqueuedChanges.append((change, bookmarkId))
+        let current = changes[bookmarkId] ?? PendingBookmarkChange(bookmarkId: bookmarkId)
+        changes[bookmarkId] = current.merging(change)
+    }
+
+    func pendingChanges() async -> [String: PendingBookmarkChange] { changes }
+
+    func pendingCount() async -> Int { changes.count }
+
+    func sync() async { syncCallCount += 1 }
 }
 
 class ConfigurableDeleteBookmarkUseCase: PDeleteBookmarkUseCase, @unchecked Sendable {

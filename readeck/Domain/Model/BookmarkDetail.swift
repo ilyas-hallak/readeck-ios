@@ -18,12 +18,12 @@ struct BookmarkDetail {
     let loaded: Bool
     var isMarked: Bool
     var isArchived: Bool
-    let labels: [String]
+    var labels: [String]
     let thumbnailUrl: String
     let imageUrl: String
     let lang: String
     var content: String?
-    let readProgress: Int?
+    var readProgress: Int?
 }
 
 extension BookmarkDetail {

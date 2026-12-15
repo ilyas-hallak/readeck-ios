@@ -11,6 +11,7 @@ final class BookmarksViewModel {
     private let loadCardLayoutUseCase: PLoadCardLayoutUseCase
     private let getCachedBookmarksUseCase: PGetCachedBookmarksUseCase
     private let networkMonitorUseCase: PNetworkMonitorUseCase
+    private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
     private let logger = Logger.viewModel
 
     var bookmarks: BookmarksPage?
@@ -25,6 +26,8 @@ final class BookmarksViewModel {
     var currentType = [BookmarkType.article]
     var currentTag: String?
     var cardLayoutStyle: CardLayoutStyle = .magazine
+    /// Changes queued offline (or while the server was unreachable) and not yet synced.
+    var pendingChangesCount = 0
 
     weak var appSettings: AppSettings?
 
@@ -60,11 +63,15 @@ final class BookmarksViewModel {
         loadCardLayoutUseCase = factory.makeLoadCardLayoutUseCase()
         getCachedBookmarksUseCase = factory.makeGetCachedBookmarksUseCase()
         networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
+        syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
 
         setupNotificationObserver()
 
         Task {
             await loadCardLayout()
+        }
+        Task {
+            await loadPendingChangesCount()
         }
     }
 
@@ -108,6 +115,20 @@ final class BookmarksViewModel {
                 self?.handleShareNotification(notification)
             }
             .store(in: &cancellables)
+
+        // Keeps the "N changes waiting to sync" hint current as the queue changes.
+        NotificationCenter.default
+            .publisher(for: .pendingBookmarkChangesDidChange)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    await self?.loadPendingChangesCount()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func loadPendingChangesCount() async {
+        pendingChangesCount = await syncPendingBookmarkChangesUseCase.pendingCount()
     }
 
     private func handleShareNotification(_ notification: Notification) {
@@ -369,7 +390,7 @@ final class BookmarksViewModel {
         case .showTags:
             showTagsBookmark = bookmark
         case .openInBrowser:
-            if let appSettings = appSettings {
+            if let appSettings {
                 URLUtil.open(url: bookmark.url, urlOpener: appSettings.urlOpener)
             }
         }
@@ -377,11 +398,7 @@ final class BookmarksViewModel {
 
     func resetReadProgress(bookmark: Bookmark) async {
         do {
-            try await updateBookmarkUseCase.updateReadProgress(
-                bookmarkId: bookmark.id,
-                progress: 0,
-                anchor: nil
-            )
+            try await updateBookmarkUseCase.resetReadProgress(bookmarkId: bookmark.id)
 
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {

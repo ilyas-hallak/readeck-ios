@@ -193,7 +193,7 @@ struct ArticleReaderView: View {
                         .frame(width: 52.0, height: 52.0)
                         .font(.system(size: 31))
                 }
-                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
+                .disabled(viewModel.isLoading)
                 .glassEffect()
 
                 Button(action: {
@@ -205,7 +205,7 @@ struct ArticleReaderView: View {
                         .frame(width: 52.0, height: 52.0)
                         .font(.system(size: 31))
                 }
-                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
+                .disabled(viewModel.isLoading)
                 .glassEffect()
                 .offset(x: -52.0, y: 0.0)
             }
@@ -370,7 +370,7 @@ struct ArticleReaderView: View {
                     }
                 }
                 .accessibilityIdentifier(AccessibilityID.Reader.archiveMenuItem)
-                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
+                .disabled(viewModel.isLoading)
 
                 Divider()
 

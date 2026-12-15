@@ -49,6 +49,13 @@ protocol PBookmarksRepository {
 
 ## Stufe 2: Offline-First mit Sync (Erweitert)
 
+> **Umgesetzter erster Ausschnitt (Codeberg #54):** Fortschritt (inkl. Reset), Archivieren,
+> Favorisieren und Labels laufen über `PendingBookmarkChangesRepository`, ein Eintrag pro
+> Bookmark statt einer Operations-Queue. Bookmark erstellen/löschen, Titel und Highlights
+> bleiben bewusst außen vor und scheitern offline weiterhin direkt. Details in
+> `docs/claude.md` unter "Offline Support". Der Rest dieses Abschnitts ist der ursprüngliche
+> Entwurf und geht über das Umgesetzte hinaus.
+
 ### Beschreibung
 Die App funktioniert vollständig offline. Alle Aktionen werden lokal gespeichert und bei Netzwerkverbindung mit dem Server synchronisiert.
 

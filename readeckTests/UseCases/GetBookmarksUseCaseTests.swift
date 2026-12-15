@@ -57,7 +57,7 @@ struct GetBookmarksUseCaseTests {
         )
     }
 
-    private func makeSUT() -> (GetBookmarksUseCase, StubBookmarksRepository) {
+    private func makeSUT(pendingChangesRepository: StubPendingBookmarkChangesRepository = StubPendingBookmarkChangesRepository()) -> (GetBookmarksUseCase, StubBookmarksRepository) {
         let repository = StubBookmarksRepository()
         repository.bookmarks = [
             bookmark(id: "plain"),
@@ -65,7 +65,7 @@ struct GetBookmarksUseCaseTests {
             bookmark(id: "archived", isArchived: true),
             bookmark(id: "archivedFavorite", isArchived: true, isMarked: true)
         ]
-        return (GetBookmarksUseCase(repository: repository), repository)
+        return (GetBookmarksUseCase(repository: repository, pendingChangesRepository: pendingChangesRepository), repository)
     }
 
     @Test("Unread keeps favorites, because a favorite can still be unread")
@@ -111,5 +111,16 @@ struct GetBookmarksUseCaseTests {
         let page = try await sut.execute(state: .all)
 
         #expect(page.bookmarks.count == 4)
+    }
+
+    @Test("A pending offline archive drops the bookmark from Unread right away")
+    func pendingArchiveAppliesBeforeStateFilter() async throws {
+        let pendingChanges = StubPendingBookmarkChangesRepository()
+        pendingChanges.changes["plain"] = PendingBookmarkChange(bookmarkId: "plain").merging(.archive(true))
+        let (sut, _) = makeSUT(pendingChangesRepository: pendingChanges)
+
+        let page = try await sut.execute(state: .unread)
+
+        #expect(page.bookmarks.map(\.id) == ["favorite"])
     }
 }

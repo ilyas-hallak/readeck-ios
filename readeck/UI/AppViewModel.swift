@@ -16,6 +16,7 @@ final class AppViewModel {
     private let factory: UseCaseFactory
     private let syncTagsUseCase: PSyncTagsUseCase
     private let updateUnreadBadgeUseCase: PUpdateUnreadBadgeUseCase
+    private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
     let networkMonitorUseCase: PNetworkMonitorUseCase
 
     var hasFinishedSetup = true
@@ -39,6 +40,7 @@ final class AppViewModel {
         self.settingsRepository = factory.makeSettingsRepository()
         self.syncTagsUseCase = factory.makeSyncTagsUseCase()
         self.updateUnreadBadgeUseCase = factory.makeUpdateUnreadBadgeUseCase()
+        self.syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
         self.networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
 
         setupNotificationObservers()
@@ -169,6 +171,9 @@ final class AppViewModel {
         await checkServerReachability()
         await syncTagsOnAppStart()
         syncOfflineArticlesIfNeeded()
+        if settingsRepository.hasFinishedSetup {
+            await syncPendingBookmarkChangesUseCase.sync()
+        }
         await updateUnreadBadgeUseCase.refresh()
     }
 

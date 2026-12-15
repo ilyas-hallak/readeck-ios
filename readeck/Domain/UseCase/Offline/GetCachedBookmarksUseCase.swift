@@ -19,6 +19,8 @@ final class GetCachedBookmarksUseCase: PGetCachedBookmarksUseCase {
     }
 
     func execute() async throws -> [Bookmark] {
-        try await offlineCacheRepository.getCachedBookmarks()
+        // Entries archived offline are already reflected in the cache by
+        // PendingBookmarkChangesRepository; this just keeps them out of the unread list.
+        try await offlineCacheRepository.getCachedBookmarks().filter { !$0.isArchived }
     }
 }

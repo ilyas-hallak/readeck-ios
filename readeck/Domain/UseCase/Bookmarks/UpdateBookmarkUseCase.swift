@@ -6,6 +6,7 @@ protocol PUpdateBookmarkUseCase: Sendable {
     func toggleFavorite(bookmarkId: String, isMarked: Bool) async throws
     func markAsDeleted(bookmarkId: String) async throws
     func updateReadProgress(bookmarkId: String, progress: Int, anchor: String?) async throws
+    func resetReadProgress(bookmarkId: String) async throws
     func updateTitle(bookmarkId: String, title: String) async throws
     func updateLabels(bookmarkId: String, labels: [String]) async throws
     func addLabels(bookmarkId: String, labels: [String]) async throws
@@ -14,53 +15,54 @@ protocol PUpdateBookmarkUseCase: Sendable {
 
 final class UpdateBookmarkUseCase: PUpdateBookmarkUseCase {
     private let repository: PBookmarksRepository
+    private let pendingChangesRepository: PPendingBookmarkChangesRepository
 
-    init(repository: PBookmarksRepository) {
+    init(repository: PBookmarksRepository, pendingChangesRepository: PPendingBookmarkChangesRepository) {
         self.repository = repository
+        self.pendingChangesRepository = pendingChangesRepository
     }
 
     func execute(bookmarkId: String, updateRequest: BookmarkUpdateRequest) async throws {
         try await repository.updateBookmark(id: bookmarkId, updateRequest: updateRequest)
     }
 
-    // Convenience methods for common actions
+    // Queued: archive, favorite, read progress and its reset wait for a connection instead of failing outright.
+
     func toggleArchive(bookmarkId: String, isArchived: Bool) async throws {
-        let request = BookmarkUpdateRequest.archive(isArchived)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await pendingChangesRepository.enqueue(.archive(isArchived), bookmarkId: bookmarkId)
     }
 
     func toggleFavorite(bookmarkId: String, isMarked: Bool) async throws {
-        let request = BookmarkUpdateRequest.favorite(isMarked)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
-    }
-
-    func markAsDeleted(bookmarkId: String) async throws {
-        let request = BookmarkUpdateRequest.delete(true)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await pendingChangesRepository.enqueue(.favorite(isMarked), bookmarkId: bookmarkId)
     }
 
     func updateReadProgress(bookmarkId: String, progress: Int, anchor: String? = nil) async throws {
-        let request = BookmarkUpdateRequest.updateProgress(progress, anchor: anchor)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await pendingChangesRepository.enqueue(.progress(progress, anchor: anchor), bookmarkId: bookmarkId)
+    }
+
+    func resetReadProgress(bookmarkId: String) async throws {
+        try await pendingChangesRepository.enqueue(.resetProgress, bookmarkId: bookmarkId)
+    }
+
+    // Direct: deleting, the title and setting the full label list stay synchronous and offline-disabled.
+
+    func markAsDeleted(bookmarkId: String) async throws {
+        try await execute(bookmarkId: bookmarkId, updateRequest: .delete(true))
     }
 
     func updateTitle(bookmarkId: String, title: String) async throws {
-        let request = BookmarkUpdateRequest.updateTitle(title)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await execute(bookmarkId: bookmarkId, updateRequest: .updateTitle(title))
     }
 
     func updateLabels(bookmarkId: String, labels: [String]) async throws {
-        let request = BookmarkUpdateRequest.updateLabels(labels)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await execute(bookmarkId: bookmarkId, updateRequest: .updateLabels(labels))
     }
 
     func addLabels(bookmarkId: String, labels: [String]) async throws {
-        let request = BookmarkUpdateRequest.addLabels(labels)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await execute(bookmarkId: bookmarkId, updateRequest: .addLabels(labels))
     }
 
     func removeLabels(bookmarkId: String, labels: [String]) async throws {
-        let request = BookmarkUpdateRequest.removeLabels(labels)
-        try await execute(bookmarkId: bookmarkId, updateRequest: request)
+        try await execute(bookmarkId: bookmarkId, updateRequest: .removeLabels(labels))
     }
 }
