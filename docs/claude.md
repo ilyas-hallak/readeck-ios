@@ -232,7 +232,7 @@ if UIDevice.isPhone {
 ### Local Storage
 - CoreData caches bookmarks and article HTML for offline reading
 - Bookmarks added offline are stored as `ArticleURLEntity` and sent by `OfflineSyncManager` once the connection is back
-- That is the only queued write today. Progress, archive, favorite, labels and highlights go straight to the API and fail offline, the UI shows an error or disables the action (see Codeberg #54 for the planned queue)
+- Progress, its reset, archive, favorite and labels go through `PendingBookmarkChangesRepository`: each bookmark gets at most one merged `PendingBookmarkChangeEntity`, overlaid onto the list/reader/cache until it syncs, and sent once the app is online again (connection back, server back, "Go Online", app resume, or right after the change). A connection failure keeps the whole queue and stops that pass; a permanent server error (4xx) discards just that entry. Delete, title and highlights still go straight to the API and fail offline (Codeberg #54)
 
 ### Sync Strategy
 - Background sync when app becomes active
