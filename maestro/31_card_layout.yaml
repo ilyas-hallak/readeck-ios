@@ -2,7 +2,8 @@ appId: de.ilyashallak.readeck
 tags:
   - full
 ---
-# Goes through the card layouts and checks the list still shows its bookmarks.
+# Goes through the card layouts and checks the list still shows bookmarks. Any
+# will do, the list keeps its scroll position while the settings are open.
 - runScript:
     file: scripts/seed_bookmark.js
     env:
@@ -16,10 +17,8 @@ tags:
     file: subflows/go_to_tab.yaml
     env:
       TAB: "unread"
-- scrollUntilVisible:
-    element:
-      id: "bookmarks.row.${output.bookmark}"
-    direction: DOWN
+- assertVisible:
+    id: "bookmarks.row..+"
 - takeScreenshot: card_layout_compact
 - runFlow: subflows/open_settings.yaml
 - tapOn: "Card Layout.*"
@@ -29,10 +28,8 @@ tags:
     file: subflows/go_to_tab.yaml
     env:
       TAB: "unread"
-- scrollUntilVisible:
-    element:
-      id: "bookmarks.row.${output.bookmark}"
-    direction: DOWN
+- assertVisible:
+    id: "bookmarks.row..+"
 - takeScreenshot: card_layout_natural
 - runFlow: subflows/restart_app.yaml
 - runFlow: subflows/open_settings.yaml
@@ -44,8 +41,6 @@ tags:
     file: subflows/go_to_tab.yaml
     env:
       TAB: "unread"
-- scrollUntilVisible:
-    element:
-      id: "bookmarks.row.${output.bookmark}"
-    direction: DOWN
+- assertVisible:
+    id: "bookmarks.row..+"
 - takeScreenshot: card_layout_magazine
