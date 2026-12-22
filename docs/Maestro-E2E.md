@@ -80,6 +80,7 @@ The suite only ever touches bookmarks under its own label and deletes all of the
 | | `readeck://` link | ✅ | `26` |
 | | Share extension | 🟡 | `27` opens it with a link, `26` covers its link back into the app. Saving is manual, Maestro can't see the extension well enough to make sure the bookmark gets the run's label |
 | Listening | Voices, queue, play, pause, speed, next, close | ✅ | `40` |
+| | Changing the speed keeps the article | ⚠️ | `41`, fails because of a known app bug, see below |
 | | Sound, lock screen, background playback | ✋ | Needs ears and a device |
 | Offline | Open a cached article | ✅ | `04` |
 | | Lists and reader menu while offline, back online | ✅ | `50` |
@@ -96,6 +97,7 @@ Flows tagged `known-bug` describe the right behavior and fail until the app is f
 They are not part of a normal run, start them by name and change the tag to `full` with the fix.
 
 - `16_archive_in_label_list`: archiving an article opened from a label list sometimes opens an article from outside that list or freezes the app.
+- `41_speed_keeps_article`: changing the speed while an article plays skips to the next one and drops the current one from the queue.
 
 The mini player ignores some taps, about one in three in a test with twelve.
 `40_listen_to_article` repeats the tap for that reason, drop that once it is fixed.

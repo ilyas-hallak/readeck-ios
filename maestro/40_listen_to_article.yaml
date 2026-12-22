@@ -13,6 +13,11 @@ tags:
     env:
       TITLE: "E2E listen two"
       KEY: "two"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E listen three"
+      KEY: "three"
 - runFlow: subflows/launch_signed_in.yaml
 - runFlow: subflows/open_settings.yaml
 - runFlow:
@@ -46,7 +51,14 @@ tags:
 - tapOn: "Listen Next"
 - tapOn:
     id: "BackButton"
-- assertVisible: "2 articles in queue"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.three}"
+- tapOn: "Listen Next"
+- tapOn:
+    id: "BackButton"
+- assertVisible: "3 articles in queue"
 # The mini player ignores some taps, see docs/Maestro-E2E.md.
 - repeat:
     while:
@@ -54,7 +66,7 @@ tags:
         id: "player.seekBackButton"
     times: 6
     commands:
-      - tapOn: "2 articles in queue"
+      - tapOn: "3 articles in queue"
 - assertVisible:
     id: "player.seekBackButton"
 - takeScreenshot: player_sheet
@@ -73,12 +85,16 @@ tags:
     start: "50%,50%"
     end: "50%,8%"
 - takeScreenshot: player_sheet_large
-- tapOn: ".*[0-9]x"
-- tapOn: "0\\.75x"
-- assertVisible: ".*0\\.75x.*"
 - tapOn:
     id: "player.nextButton"
 - assertNotVisible: "E2E listen one"
+- tapOn: ".*[0-9]x"
+- tapOn: "0\\.75x"
+# The menu has to be gone, its entry would match as well.
+- extendedWaitUntil:
+    notVisible: "1\\.25x"
+    timeout: 10000
+- assertVisible: ".*0\\.75x.*"
 - swipe:
     start: "50%,9%"
     end: "50%,98%"

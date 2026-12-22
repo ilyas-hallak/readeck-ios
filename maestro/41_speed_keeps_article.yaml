@@ -1,0 +1,66 @@
+appId: de.ilyashallak.readeck
+tags:
+  - known-bug
+---
+# Changing the speed keeps the article that is playing. The app skips to the next one
+# instead, see docs/Maestro-E2E.md.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E listen one"
+      KEY: "one"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E listen two"
+      KEY: "two"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.listenToggle"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.one}"
+- tapOn: "Read article aloud"
+- tapOn:
+    id: "BackButton"
+- assertVisible:
+    id: "player.mini.playPauseButton"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.two}"
+- tapOn: "Listen Next"
+- tapOn:
+    id: "BackButton"
+- assertVisible: "2 articles in queue"
+# The mini player ignores some taps, see docs/Maestro-E2E.md.
+- repeat:
+    while:
+      notVisible:
+        id: "player.seekBackButton"
+    times: 6
+    commands:
+      - tapOn: "2 articles in queue"
+- assertVisible:
+    id: "player.seekBackButton"
+# The speed is below the edge of the half open sheet.
+- swipe:
+    start: "50%,50%"
+    end: "50%,8%"
+- tapOn: ".*[0-9]x"
+- tapOn: "0\\.75x"
+# The menu has to be gone, its entry would match as well.
+- extendedWaitUntil:
+    notVisible: "1\\.25x"
+    timeout: 10000
+- assertVisible: ".*0\\.75x.*"
+- waitForAnimationToEnd
+- assertVisible: "E2E listen one"
