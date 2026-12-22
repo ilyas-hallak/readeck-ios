@@ -194,8 +194,8 @@ struct ArticleReaderView: View {
                         .font(.system(size: 31))
                 }
                 .disabled(viewModel.isLoading)
-                .accessibilityIdentifier(AccessibilityID.Reader.favoriteButton)
                 .glassEffect()
+                .accessibilityIdentifier(AccessibilityID.Reader.favoriteButton)
 
                 Button(action: {
                     Task {
@@ -207,9 +207,9 @@ struct ArticleReaderView: View {
                         .font(.system(size: 31))
                 }
                 .disabled(viewModel.isLoading)
-                .accessibilityIdentifier(AccessibilityID.Reader.archiveButton)
                 .glassEffect()
                 .offset(x: -52.0, y: 0.0)
+                .accessibilityIdentifier(AccessibilityID.Reader.archiveButton)
             }
         }
         .padding(.trailing, 1)
