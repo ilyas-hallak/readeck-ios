@@ -13,12 +13,16 @@ tags:
     env:
       TAB: "search"
 - tapOn: "Search bookmarks\\.\\.\\.|Search"
-- inputText: "Quokka${E2E_LABEL}"
-- extendedWaitUntil:
-    visible: ".*example\\.com.*"
-    timeout: 15000
-- eraseText: 60
 - inputText: "nothing matches ${E2E_LABEL} zzz"
 - extendedWaitUntil:
     visible: "No results"
     timeout: 15000
+- eraseText: 60
+- inputText: "Quokka${E2E_LABEL}"
+- extendedWaitUntil:
+    visible: ".*example\\.com.*"
+    timeout: 15000
+- tapOn: "7 min"
+- assertVisible:
+    id: "reader.menuButton"
+- assertVisible: "Quokka${E2E_LABEL}"

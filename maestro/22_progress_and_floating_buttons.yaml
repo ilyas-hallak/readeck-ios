@@ -3,11 +3,17 @@ tags:
   - full
 ---
 # Jumps to the stored position, reads to the end, favorites with the floating
-# button and resets the progress from the list.
+# button and resets the progress of another half read article from the list.
 - runScript:
     file: scripts/seed_bookmark.js
     env:
       TITLE: "E2E progress"
+      READ_PROGRESS: "50"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E reset progress"
+      KEY: "reset"
       READ_PROGRESS: "50"
 - runFlow: subflows/launch_signed_in.yaml
 - runFlow:
@@ -35,11 +41,17 @@ tags:
     file: subflows/go_to_tab.yaml
     env:
       TAB: "favorite"
-- longPressOn:
+- assertVisible:
     id: "bookmarks.row.${output.bookmark}"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- longPressOn:
+    id: "bookmarks.row.${output.reset}"
 - tapOn: "Reset progress"
 - tapOn:
-    id: "bookmarks.row.${output.bookmark}"
+    id: "bookmarks.row.${output.reset}"
 - extendedWaitUntil:
     visible: "Highlightable opening words.*"
     timeout: 20000

@@ -11,7 +11,7 @@ tags:
 - runFlow: subflows/open_settings.yaml
 - tapOn: "Card Layout.*"
 - tapOn: "Compact.*"
-- assertVisible: "Card Layout.*|Compact"
+- assertVisible: "Card Layout.*Compact.*"
 - runFlow:
     file: subflows/go_to_tab.yaml
     env:
@@ -24,7 +24,7 @@ tags:
 - runFlow: subflows/open_settings.yaml
 - tapOn: "Card Layout.*"
 - tapOn: "Natural.*"
-- assertVisible: "Card Layout.*|Natural"
+- assertVisible: "Card Layout.*Natural.*"
 - runFlow:
     file: subflows/go_to_tab.yaml
     env:
@@ -34,10 +34,12 @@ tags:
       id: "bookmarks.row.${output.bookmark}"
     direction: DOWN
 - takeScreenshot: card_layout_natural
+- runFlow: subflows/restart_app.yaml
 - runFlow: subflows/open_settings.yaml
+- assertVisible: "Card Layout.*Natural.*"
 - tapOn: "Card Layout.*"
 - tapOn: "Magazine.*"
-- assertVisible: "Card Layout.*|Magazine"
+- assertVisible: "Card Layout.*Magazine.*"
 - runFlow:
     file: subflows/go_to_tab.yaml
     env:

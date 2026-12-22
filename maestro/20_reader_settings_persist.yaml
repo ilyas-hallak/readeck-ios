@@ -71,6 +71,13 @@ tags:
     id: "reader.menu.readerSettings"
 - assertVisible: ".*Percent in Corner.*"
 - assertVisible: ".*Literata.*"
+- tapOn: "Done"
+- tapOn:
+    id: "BackButton"
+- runFlow: subflows/open_settings.yaml
+# XL is 20 px. The color theme only shows in the screenshot above.
+- assertVisible: ".*Literata.*20px.*"
+- tapOn: "Reader Settings.*"
 - scrollUntilVisible:
     element: "17px"
     direction: DOWN

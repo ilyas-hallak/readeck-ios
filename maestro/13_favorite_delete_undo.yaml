@@ -61,12 +61,15 @@ tags:
     id: "bookmarks.swipe.delete"
 # Maestro waits for a still screen between two commands, and the countdown keeps
 # it moving until the three seconds to undo are over. So both taps are one command:
-# in the compact layout "Delete" and the "Undo" that follows overlap at this point.
+# in the compact layout "Delete" and the "Undo" that follows overlap at this point
+# of the iPhone 17 screen.
 - tapOn:
     point: "361,240"
     repeat: 2
     delay: 1200
 - assertNotVisible: "Undo"
+- assertNotVisible:
+    id: "bookmarks.swipe.delete"
 - swipe:
     start: "50%,30%"
     end: "50%,85%"

@@ -55,6 +55,7 @@ enum AccessibilityID {
 
     enum ReaderSettings {
         static let modernReaderToggle = "readerSettings.modernReaderToggle"
+        static let hideProgressBarToggle = "readerSettings.hideProgressBarToggle"
         static let hideWordCountToggle = "readerSettings.hideWordCountToggle"
         static let hideHeroImageToggle = "readerSettings.hideHeroImageToggle"
         static let hideSummaryToggle = "readerSettings.hideSummaryToggle"

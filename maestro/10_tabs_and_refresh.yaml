@@ -20,6 +20,12 @@ tags:
 - runFlow:
     file: subflows/go_to_tab.yaml
     env:
+      TAB: "all"
+- assertVisible:
+    id: "bookmarks.row.${output.favorite}"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
       TAB: "favorite"
 - assertVisible:
     id: "bookmarks.row.${output.favorite}"

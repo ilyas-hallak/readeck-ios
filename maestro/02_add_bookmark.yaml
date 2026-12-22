@@ -33,6 +33,20 @@ tags:
     commands:
       - tapOn:
           id: "labels.chip.${E2E_LABEL}"
+# Without the label the cleanup would miss the bookmark, so don't save without it.
+# The search field empties itself once the label is picked.
+- assertNotVisible: "Search results"
+- assertVisible:
+    id: "labels.chip.${E2E_LABEL}"
+- tapOn:
+    id: "addBookmark.keyboardDoneButton"
+- scrollUntilVisible:
+    element:
+      id: "addBookmark.titleField"
+    direction: DOWN
+- tapOn:
+    id: "addBookmark.titleField"
+- inputText: "Added ${E2E_LABEL}"
 - tapOn:
     id: "addBookmark.keyboardDoneButton"
 - tapOn:
@@ -42,4 +56,4 @@ tags:
 - assertVisible:
     id: "bookmarks.list"
 - assertVisible:
-    text: ".*example\\.com.*"
+    text: "Added ${E2E_LABEL}"

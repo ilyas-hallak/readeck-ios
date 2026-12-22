@@ -64,8 +64,10 @@ The suite only ever touches bookmarks under its own label and deletes all of the
 | | After archiving from a label list | ⚠️ | `16`, fails because of a known app bug, see below |
 | | Swipe action configuration | ✅ | `32` |
 | Reader | Modern reader, progress, floating buttons, jump to last position | ✅ | `22` |
-| | Legacy reader | ✅ | `21` |
-| | Font, size, margins, theme, hidden elements, after a restart | ✅ | `20` |
+| | Legacy reader, hidden progress bar, after a restart | ✅ | `21` |
+| | Font, size, margins, progress style, hidden elements, after a restart | ✅ | `20` |
+| | Color theme | 🟡 | `20` picks one, whether the colors are right only shows in its screenshot |
+| | Custom colors, custom CSS | ✋ | System color picker, and the result needs eyes |
 | | German labels | ✅ | `06_reader_settings_german` |
 | | Summary card | 🟡 | `06_summary_on_device_hint`, the simulator has no language model, so the text itself is manual |
 | | Original page and links open in the app | ✅ | `25` |
@@ -85,6 +87,7 @@ The suite only ever touches bookmarks under its own label and deletes all of the
 | Settings | Appearance, sorting, reading settings, after a restart | ✅ | `30` |
 | | Offline reading and images, after a restart | ✅ | `35` |
 | | Image cache | ✅ | `33` |
+| | Debug menu | ✋ | Not part of the App Store build |
 | | Legal and support screens | ✅ | `34` |
 
 ### Known app bugs

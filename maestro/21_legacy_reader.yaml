@@ -2,7 +2,8 @@ appId: de.ilyashallak.readeck
 tags:
   - full
 ---
-# Switches to the legacy reader and opens an article and its menu there.
+# Switches to the legacy reader, opens an article and its menu there and hides the
+# progress bar, both stay that way after a restart.
 - runScript:
     file: scripts/seed_bookmark.js
     env:
@@ -15,6 +16,10 @@ tags:
     env:
       TOGGLE_ID: "readerSettings.modernReaderToggle"
 - assertNotVisible: "Progress Style.*"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "readerSettings.hideProgressBarToggle"
 - tapOn:
     id: "BackButton"
 - runFlow:
@@ -26,6 +31,9 @@ tags:
     env:
       BOOKMARK_ID: "${output.bookmark}"
 - assertVisible: ".* words • .*"
+# Only the modern reader has this button.
+- assertNotVisible:
+    id: "reader.openOriginalButton"
 - tapOn:
     id: "reader.menuButton"
 - tapOn:
@@ -33,3 +41,13 @@ tags:
 - assertVisible:
     id: "shareSheet.option.readeckLink"
 - takeScreenshot: legacy_reader
+- runFlow: subflows/restart_app.yaml
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Reader Settings.*"
+- scrollUntilVisible:
+    element:
+      id: "readerSettings.hideProgressBarToggle"
+    direction: DOWN
+- assertVisible:
+    id: "readerSettings.hideProgressBarToggle"
+    checked: true

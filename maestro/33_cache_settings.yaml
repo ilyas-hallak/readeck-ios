@@ -11,4 +11,4 @@ tags:
     centerElement: true
 - tapOn: "Clear Cache.*"
 - tapOn: "Clear"
-- assertVisible: ".*/ [0-9]+ MB max.*"
+- assertVisible: "0[.,]0 MB / [0-9]+ MB max"

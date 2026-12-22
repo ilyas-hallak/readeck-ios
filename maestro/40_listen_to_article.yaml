@@ -60,8 +60,14 @@ tags:
 - takeScreenshot: player_sheet
 - tapOn:
     id: "player.playPauseButton"
+- assertVisible:
+    id: "player.playPauseButton"
+    text: "Play"
 - tapOn:
     id: "player.playPauseButton"
+- assertVisible:
+    id: "player.playPauseButton"
+    text: "Pause"
 # The speed is below the edge of the half open sheet.
 - swipe:
     start: "50%,50%"

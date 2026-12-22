@@ -97,11 +97,27 @@ setup_maestro() {
     fi
 }
 
+# Maestro writes the variables it gets into its reports.
+scrub_maestro_logs() {
+    local token file
+    for token in "$ACCESS_TOKEN" "$LOGOUT_ACCESS_TOKEN"; do
+        [ -n "$token" ] || continue
+        while IFS= read -r file; do
+            TOKEN="$token" perl -pi -e 's/\Q$ENV{TOKEN}\E/<token>/g' "$file"
+        done < <(find "$HOME/.maestro/tests" -type f -newer "$WORKDIR" -exec grep -lF -- "$token" {} + 2>/dev/null)
+    done
+}
+
 cleanup() {
     local exit_code=$?
+    # A second Ctrl-C must not cut the cleanup short.
+    trap '' INT TERM
     if [ -n "$ACCESS_TOKEN" ]; then
         log "Cleaning up test data (label: $E2E_LABEL)"
-        delete_e2e_bookmarks || echo "warning: cleanup failed, check the demo server for leftover '$E2E_LABEL' bookmarks" >&2
+        if ! delete_e2e_bookmarks; then
+            echo "error: cleanup failed, check the demo server for leftover '$E2E_LABEL' bookmarks" >&2
+            exit_code=1
+        fi
         # Readeck's OAuth tokens never expire on their own (no expires_in), so a
         # leftover one stays valid on the demo account indefinitely. The
         # dynamically-registered client isn't a lasting concern: Readeck only
@@ -112,6 +128,7 @@ cleanup() {
         # Usually gone already, the logout flow makes the app revoke it.
         revoke_token "$LOGOUT_ACCESS_TOKEN" 2>/dev/null || true
     fi
+    scrub_maestro_logs
     rm -rf "$WORKDIR"
     exit "$exit_code"
 }
@@ -164,7 +181,7 @@ oauth_login() {
     log "Starting the authorization code flow"
     local login_url r_param
     rm -f "$COOKIE_JAR"
-    login_url="$(curl -sf -c "$COOKIE_JAR" -D - -o /dev/null "$auth_url" | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r')"
+    login_url="$(curl -sf -c "$COOKIE_JAR" -D - -o /dev/null "$auth_url" | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r' || true)"
     r_param="$(python3 -c "
 import sys, urllib.parse
 qs = urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query)
@@ -173,12 +190,12 @@ print(qs['r'][0])
 
     log "Submitting demo credentials"
     local authorize_again_url
-    authorize_again_url="$(curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -D - -o /dev/null \
+    authorize_again_url="$(printf '%s' "$DEMO_PASSWORD" | curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -D - -o /dev/null \
         -X POST "$DEMO_SERVER/login" \
         --data-urlencode "r=$r_param" \
         --data-urlencode "username=$DEMO_USER" \
-        --data-urlencode "password=$DEMO_PASSWORD" \
-        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r')"
+        --data-urlencode "password@-" \
+        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r' || true)"
 
     if [ -z "$authorize_again_url" ]; then
         echo "error: login did not redirect. Check READECK_E2E_USER/READECK_E2E_PASSWORD or the asc review notes." >&2
@@ -196,7 +213,7 @@ print(qs['r'][0])
     code_redirect="$(curl -s -b "$COOKIE_JAR" -D - -o /dev/null \
         -X POST "$authorize_again_url" \
         --data-urlencode "granted=1" \
-        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r')"
+        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r' || true)"
 
     if [ -z "$code_redirect" ]; then
         echo "error: granting consent did not redirect to the callback" >&2

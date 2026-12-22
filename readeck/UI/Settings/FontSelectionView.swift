@@ -385,6 +385,7 @@ struct FontSelectionView: View {
                         guard !viewModel.isLoading else { return }
                         Task { await viewModel.saveVisibilitySettings() }
                     }
+                    .accessibilityIdentifier(AccessibilityID.ReaderSettings.hideProgressBarToggle)
             }
             Toggle("Hide word count & reading time", isOn: $viewModel.hideWordCount)
                 .onChange(of: viewModel.hideWordCount) {
