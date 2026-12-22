@@ -1,0 +1,40 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Login screen: an unreachable server shows an error and can be retried, the demo
+# server leads to the OAuth sheet, and cancelling it offers a retry.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+    arguments:
+      AppleLanguages: "(en)"
+      AppleLocale: "en_US"
+- assertVisible: "Enter your Readeck server"
+# Port 9 answers nobody, so this fails right away without leaving the machine.
+- tapOn: "Server Endpoint"
+- inputText: "http://localhost:9"
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Could not reach the server.*"
+    timeout: 30000
+- assertVisible: "Continue"
+- tapOn: "http://localhost:9"
+- eraseText: 40
+- inputText: "${E2E_ENDPOINT}"
+- tapOn: "Continue"
+# The system asks before it opens the login page. That page is out of reach for
+# Maestro, so cancel and check the way back into another try.
+- extendedWaitUntil:
+    visible: "Abbrechen|Cancel"
+    timeout: 30000
+- tapOn: "Abbrechen|Cancel"
+- waitForAnimationToEnd
+- takeScreenshot: onboarding_cancelled
+- assertVisible: "Retry"
+- assertVisible: "Use username & password instead"
+- tapOn: "Retry"
+- extendedWaitUntil:
+    visible: "Abbrechen|Cancel"
+    timeout: 30000
+- tapOn: "Abbrechen|Cancel"

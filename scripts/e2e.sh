@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 #
 # Builds the app, logs into the demo Readeck server without going through the
-# OAuth web sheet, seeds a few throwaway bookmarks, runs the Maestro flows in
-# maestro/, and deletes everything it created again, even on failure.
+# OAuth web sheet, runs the Maestro flows in maestro/, and deletes every bookmark
+# the flows created again, even on failure.
 #
-# Usage: scripts/e2e.sh
+# Usage: scripts/e2e.sh [--smoke] [--shards N] [--app PATH] [flow.yaml ...]
+#
+#   --smoke      only the fast flows tagged "smoke", default is every flow
+#   --shards N   spread the flows over N simulators
+#   --app PATH   install this simulator build instead of building one
+#   flow.yaml    run just these flows
 #
 # Credentials come from `asc` (App Store Connect review notes) by default.
 # Override with READECK_E2E_USER / READECK_E2E_PASSWORD to skip that lookup.
@@ -32,6 +37,32 @@ WORKDIR="$(mktemp -d)"
 COOKIE_JAR="$WORKDIR/cookies.txt"
 
 ACCESS_TOKEN=""
+CLIENT_ID=""
+LOGOUT_ACCESS_TOKEN=""
+LOGOUT_CLIENT_ID=""
+
+SHARDS=1
+APP_PATH=""
+INCLUDE_TAGS="full"
+FLOWS=()
+
+usage() {
+    sed -n '/^# Usage:/,/^#   flow.yaml/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+}
+
+parse_arguments() {
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --smoke) INCLUDE_TAGS="smoke" ;;
+            --shards) SHARDS="${2:?--shards needs a number}"; shift ;;
+            --app) APP_PATH="${2:?--app needs a path}"; shift ;;
+            -h | --help) usage; exit 0 ;;
+            -*) usage >&2; exit 2 ;;
+            *) FLOWS+=("$1") ;;
+        esac
+        shift
+    done
+}
 
 log() { echo "==> $*"; }
 
@@ -66,17 +97,38 @@ setup_maestro() {
     fi
 }
 
+# Maestro writes the variables it gets into its reports.
+scrub_maestro_logs() {
+    local token file
+    for token in "$ACCESS_TOKEN" "$LOGOUT_ACCESS_TOKEN"; do
+        [ -n "$token" ] || continue
+        while IFS= read -r file; do
+            TOKEN="$token" perl -pi -e 's/\Q$ENV{TOKEN}\E/<token>/g' "$file"
+        done < <(find "$HOME/.maestro/tests" -type f -newer "$WORKDIR" -exec grep -lF -- "$token" {} + 2>/dev/null)
+    done
+}
+
 cleanup() {
     local exit_code=$?
+    # A second Ctrl-C must not cut the cleanup short.
+    trap '' INT TERM
     if [ -n "$ACCESS_TOKEN" ]; then
         log "Cleaning up test data (label: $E2E_LABEL)"
-        delete_e2e_bookmarks || echo "warning: cleanup failed, check the demo server for leftover '$E2E_LABEL' bookmarks" >&2
+        if ! delete_e2e_bookmarks; then
+            echo "error: cleanup failed, check the demo server for leftover '$E2E_LABEL' bookmarks" >&2
+            exit_code=1
+        fi
         # Readeck's OAuth tokens never expire on their own (no expires_in), so a
         # leftover one stays valid on the demo account indefinitely. The
         # dynamically-registered client isn't a lasting concern: Readeck only
         # keeps it in a 10-minute cache, not persisted storage.
-        revoke_token || echo "warning: token revoke failed, check the demo account's connected apps for a leftover 'Readeck iOS E2E' entry" >&2
+        revoke_token "$ACCESS_TOKEN" || echo "warning: token revoke failed, check the demo account's connected apps for a leftover 'Readeck iOS E2E' entry" >&2
     fi
+    if [ -n "$LOGOUT_ACCESS_TOKEN" ]; then
+        # Usually gone already, the logout flow makes the app revoke it.
+        revoke_token "$LOGOUT_ACCESS_TOKEN" 2>/dev/null || true
+    fi
+    scrub_maestro_logs
     rm -rf "$WORKDIR"
     exit "$exit_code"
 }
@@ -105,13 +157,15 @@ fetch_credentials() {
 # would: register a client, submit the login form, exchange the code. Maestro
 # can't reliably drive that system sheet, and it's explicitly out of scope for
 # automation (issue #160), so flows start from an already-injected session.
+# Sets REPLY_TOKEN and REPLY_CLIENT_ID.
 oauth_login() {
     log "Registering a throwaway OAuth client"
     local client_json
     client_json="$(curl -sf -X POST "$DEMO_SERVER/api/oauth/client" \
         -H "Content-Type: application/json" \
         -d "{\"client_name\":\"Readeck iOS E2E\",\"client_uri\":\"https://github.com/ilyas-hallak/readeck-ios\",\"software_id\":\"readeck-ios-e2e-${RUN_ID}\",\"software_version\":\"e2e\",\"redirect_uris\":[\"${OAUTH_REDIRECT_URI}\"],\"grant_types\":[\"authorization_code\"]}")"
-    CLIENT_ID="$(echo "$client_json" | json_get "d['client_id']")"
+    local client_id
+    client_id="$(echo "$client_json" | json_get "d['client_id']")"
 
     local verifier challenge state
     verifier="$(openssl rand -base64 48 | tr -d '=+/\n' | cut -c1-64)"
@@ -119,14 +173,15 @@ oauth_login() {
     state="$(openssl rand -hex 16)"
 
     local encoded_client_id encoded_redirect encoded_scope
-    encoded_client_id="$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$CLIENT_ID")"
+    encoded_client_id="$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$client_id")"
     encoded_redirect="$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$OAUTH_REDIRECT_URI")"
     encoded_scope="$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$OAUTH_SCOPE")"
     local auth_url="$DEMO_SERVER/authorize?client_id=${encoded_client_id}&redirect_uri=${encoded_redirect}&scope=${encoded_scope}&code_challenge=${challenge}&code_challenge_method=S256&state=${state}&response_type=code"
 
     log "Starting the authorization code flow"
     local login_url r_param
-    login_url="$(curl -sf -c "$COOKIE_JAR" -D - -o /dev/null "$auth_url" | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r')"
+    rm -f "$COOKIE_JAR"
+    login_url="$(curl -sf -c "$COOKIE_JAR" -D - -o /dev/null "$auth_url" | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r' || true)"
     r_param="$(python3 -c "
 import sys, urllib.parse
 qs = urllib.parse.parse_qs(urllib.parse.urlparse(sys.argv[1]).query)
@@ -135,12 +190,12 @@ print(qs['r'][0])
 
     log "Submitting demo credentials"
     local authorize_again_url
-    authorize_again_url="$(curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -D - -o /dev/null \
+    authorize_again_url="$(printf '%s' "$DEMO_PASSWORD" | curl -s -b "$COOKIE_JAR" -c "$COOKIE_JAR" -D - -o /dev/null \
         -X POST "$DEMO_SERVER/login" \
         --data-urlencode "r=$r_param" \
         --data-urlencode "username=$DEMO_USER" \
-        --data-urlencode "password=$DEMO_PASSWORD" \
-        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r')"
+        --data-urlencode "password@-" \
+        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r' || true)"
 
     if [ -z "$authorize_again_url" ]; then
         echo "error: login did not redirect. Check READECK_E2E_USER/READECK_E2E_PASSWORD or the asc review notes." >&2
@@ -158,7 +213,7 @@ print(qs['r'][0])
     code_redirect="$(curl -s -b "$COOKIE_JAR" -D - -o /dev/null \
         -X POST "$authorize_again_url" \
         --data-urlencode "granted=1" \
-        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r')"
+        | grep -i "^Location:" | sed 's/^[Ll]ocation: //' | tr -d '\r' || true)"
 
     if [ -z "$code_redirect" ]; then
         echo "error: granting consent did not redirect to the callback" >&2
@@ -181,18 +236,20 @@ print(qs.get('code', [''])[0])
     local token_json
     token_json="$(curl -sf -X POST "$DEMO_SERVER/api/oauth/token" \
         -H "Content-Type: application/json" \
-        -d "{\"grant_type\":\"authorization_code\",\"client_id\":\"$CLIENT_ID\",\"code\":\"$code\",\"code_verifier\":\"$verifier\",\"redirect_uri\":\"${OAUTH_REDIRECT_URI}\"}")"
+        -d "{\"grant_type\":\"authorization_code\",\"client_id\":\"$client_id\",\"code\":\"$code\",\"code_verifier\":\"$verifier\",\"redirect_uri\":\"${OAUTH_REDIRECT_URI}\"}")"
 
-    ACCESS_TOKEN="$(echo "$token_json" | json_get "d['access_token']")"
+    REPLY_TOKEN="$(echo "$token_json" | json_get "d['access_token']")"
+    REPLY_CLIENT_ID="$client_id"
 }
 
 # Self-revocation (RFC 7009-style): authenticate with the token being revoked
 # and name that same token in the body. Readeck checks the two match.
 revoke_token() {
+    # revoke_token <token>
     curl -sf -X POST "$DEMO_SERVER/api/oauth/revoke" \
-        -H "Authorization: Bearer $ACCESS_TOKEN" \
+        -H "Authorization: Bearer $1" \
         -H "Content-Type: application/json" \
-        -d "{\"token\":\"$ACCESS_TOKEN\"}" >/dev/null
+        -d "{\"token\":\"$1\"}" >/dev/null
 }
 
 api() {
@@ -209,47 +266,26 @@ api() {
     fi
 }
 
-seed_bookmark() {
-    # seed_bookmark <title> -> sets REPLY_ID to the new bookmark's id
-    local title="$1"
-    api POST "/api/bookmarks" \
-        "{\"url\":\"https://example.com\",\"title\":\"$title\",\"labels\":[\"$E2E_LABEL\"]}" >/dev/null
-
-    # Creation is async (202), so poll until the bookmark shows up labelled.
-    local attempt
-    for attempt in $(seq 1 10); do
-        REPLY_ID="$(api GET "/api/bookmarks?labels=%22${E2E_LABEL}%22" | python3 -c "
-import json, sys
-for b in json.load(sys.stdin):
-    if b['title'] == sys.argv[1]:
-        print(b['id'])
-        break
-" "$title" 2>/dev/null || true)"
-        if [ -n "$REPLY_ID" ]; then
-            return
-        fi
-        sleep 2
-    done
-
-    echo "error: bookmark '$title' never showed up after creation" >&2
-    exit 1
-}
-
 delete_e2e_bookmarks() {
-    local ids
-    ids="$(api GET "/api/bookmarks?labels=%22${E2E_LABEL}%22" | python3 -c "
+    # The list is paged, so keep going until the label is empty.
+    local ids attempt
+    for attempt in 1 2 3 4 5; do
+        ids="$(api GET "/api/bookmarks?limit=100&labels=%22${E2E_LABEL}%22" | python3 -c "
 import json, sys
 for b in json.load(sys.stdin):
     print(b['id'])
-")"
-    while IFS= read -r id; do
-        [ -n "$id" ] || continue
-        api DELETE "/api/bookmarks/$id" >/dev/null || true
-    done <<<"$ids"
+")" || return 1
+        [ -n "$ids" ] || return 0
+        while IFS= read -r id; do
+            api DELETE "/api/bookmarks/$id" >/dev/null || true
+        done <<<"$ids"
+    done
+    return 1
 }
 
 ensure_simulator() {
-    SIMULATOR_UDID="$(xcrun simctl list devices -j \
+    # ensure_simulator <name> -> sets REPLY_UDID
+    REPLY_UDID="$(xcrun simctl list devices -j \
         | python3 -c "
 import json, sys
 devices = json.load(sys.stdin)['devices']
@@ -258,58 +294,84 @@ for runtime_devices in devices.values():
         if d['name'] == sys.argv[1]:
             print(d['udid'])
             sys.exit()
-" "$SIMULATOR_NAME")"
+" "$1")"
 
-    if [ -z "$SIMULATOR_UDID" ]; then
-        log "Creating simulator $SIMULATOR_NAME"
-        SIMULATOR_UDID="$(xcrun simctl create "$SIMULATOR_NAME" "$SIMULATOR_DEVICE_TYPE" "$SIMULATOR_RUNTIME")"
+    if [ -z "$REPLY_UDID" ]; then
+        log "Creating simulator $1"
+        REPLY_UDID="$(xcrun simctl create "$1" "$SIMULATOR_DEVICE_TYPE" "$SIMULATOR_RUNTIME")"
     fi
 }
 
-build_and_install() {
+build_app() {
     log "Building the app"
     # Ad-hoc signed, not just CODE_SIGNING_ALLOWED=NO: the keychain writes in
     # E2ETestSupport need a real entitlement, see the profile's note on -34018.
     xcodebuild build -project "$REPO_ROOT/readeck.xcodeproj" -scheme readeck \
-        -destination "id=$SIMULATOR_UDID" \
+        -destination "id=${SIMULATOR_UDIDS[0]}" \
         -derivedDataPath "$REPO_ROOT/build/DerivedData" \
         CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES -quiet
 
-    local app_path
-    app_path="$(find "$REPO_ROOT/build/DerivedData/Build/Products" -maxdepth 2 -name "readeck.app" -path "*iphonesimulator*" | head -1)"
-    if [ -z "$app_path" ]; then
+    APP_PATH="$(find "$REPO_ROOT/build/DerivedData/Build/Products" -maxdepth 2 -name "readeck.app" -path "*iphonesimulator*" | head -1)"
+    if [ -z "$APP_PATH" ]; then
         echo "error: couldn't find the built readeck.app" >&2
         exit 1
     fi
+}
 
-    xcrun simctl boot "$SIMULATOR_UDID" 2>/dev/null || true
-    xcrun simctl install "$SIMULATOR_UDID" "$app_path"
+install_app() {
+    local udid
+    for udid in "${SIMULATOR_UDIDS[@]}"; do
+        xcrun simctl boot "$udid" 2>/dev/null || true
+        xcrun simctl install "$udid" "$APP_PATH"
+    done
 }
 
 run_maestro() {
-    log "Running Maestro flows"
-    maestro --device "$SIMULATOR_UDID" test "$MAESTRO_DIR" \
+    local devices selection
+    devices="$(IFS=,; echo "${SIMULATOR_UDIDS[*]}")"
+    if [ ${#FLOWS[@]} -gt 0 ]; then
+        log "Running ${FLOWS[*]}"
+        selection=("${FLOWS[@]}")
+    else
+        log "Running the $INCLUDE_TAGS flows"
+        selection=("$MAESTRO_DIR" --include-tags "$INCLUDE_TAGS")
+    fi
+    if [ "$SHARDS" -gt 1 ]; then
+        selection+=(--shard-split "$SHARDS")
+    fi
+
+    local started=$SECONDS status=0
+    maestro --device "$devices" test "${selection[@]}" \
         -e E2E_ENDPOINT="$DEMO_SERVER" \
         -e E2E_ACCESS_TOKEN="$ACCESS_TOKEN" \
         -e E2E_CLIENT_ID="$CLIENT_ID" \
-        -e E2E_LABEL="$E2E_LABEL" \
-        -e E2E_BOOKMARK_A_ID="$BOOKMARK_A_ID" \
-        -e E2E_BOOKMARK_B_ID="$BOOKMARK_B_ID"
+        -e E2E_LOGOUT_ACCESS_TOKEN="$LOGOUT_ACCESS_TOKEN" \
+        -e E2E_LOGOUT_CLIENT_ID="$LOGOUT_CLIENT_ID" \
+        -e E2E_LABEL="$E2E_LABEL" || status=$?
+    log "Flows took $(((SECONDS - started) / 60))m $(((SECONDS - started) % 60))s"
+    return "$status"
 }
 
+parse_arguments "$@"
 setup_java
 setup_maestro
 fetch_credentials
 oauth_login
+ACCESS_TOKEN="$REPLY_TOKEN" CLIENT_ID="$REPLY_CLIENT_ID"
+# Logging out revokes the token on the server, so that flow gets its own session.
+oauth_login
+LOGOUT_ACCESS_TOKEN="$REPLY_TOKEN" LOGOUT_CLIENT_ID="$REPLY_CLIENT_ID"
 
-log "Seeding test bookmarks (label: $E2E_LABEL)"
-seed_bookmark "Readeck E2E A"
-BOOKMARK_A_ID="$REPLY_ID"
-seed_bookmark "Readeck E2E B"
-BOOKMARK_B_ID="$REPLY_ID"
+SIMULATOR_UDIDS=()
+for ((shard = 1; shard <= SHARDS; shard++)); do
+    ensure_simulator "$SIMULATOR_NAME$([ "$shard" -eq 1 ] || echo "-$shard")"
+    SIMULATOR_UDIDS+=("$REPLY_UDID")
+done
 
-ensure_simulator
-build_and_install
+if [ -z "$APP_PATH" ]; then
+    build_app
+fi
+install_app
 run_maestro
 
-log "All flows passed"
+log "All flows passed (label: $E2E_LABEL)"

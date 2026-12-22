@@ -124,6 +124,7 @@ struct AppearanceSettingsView: View {
                             await generalViewModel.saveBookmarkSortSettings()
                         }
                     }
+                    .accessibilityIdentifier(AccessibilityID.Settings.sortDirectionPicker)
 
                     Text("Affects how bookmarks are ordered in your lists.")
                         .font(.caption)

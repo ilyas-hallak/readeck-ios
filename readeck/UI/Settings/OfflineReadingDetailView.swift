@@ -61,6 +61,7 @@ struct OfflineReadingDetailView: View {
                                     await viewModel.saveSettings()
                                 }
                             }
+                            .accessibilityIdentifier(AccessibilityID.Settings.saveImagesToggle)
 
                         Text("Also download images for offline use.".localized)
                             .font(.caption)

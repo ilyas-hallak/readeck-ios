@@ -1,0 +1,14 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Clears the image cache from the settings.
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- scrollUntilVisible:
+    element: "Clear Cache.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Clear Cache.*"
+- tapOn: "Clear"
+- assertVisible: "0[.,]0 MB / [0-9]+ MB max"

@@ -25,6 +25,7 @@ struct ReadingSettingsView: View {
                                 await viewModel.saveGeneralSettings()
                             }
                         }
+                        .accessibilityIdentifier(AccessibilityID.Settings.listenToggle)
 
                     Text("Activate Listen to Article to have your articles read to you. This feature is currently in beta — you may encounter occasional issues.")
                         .font(.caption)
@@ -50,6 +51,7 @@ struct ReadingSettingsView: View {
                                 await viewModel.saveGeneralSettings()
                             }
                         }
+                        .accessibilityIdentifier(AccessibilityID.Settings.backSwipeToggle)
 
                     Text("Disables the edge swipe gesture to go back in the article reader. This makes it easier to select and highlight text near the screen edges.")
                         .font(.caption)
@@ -84,6 +86,7 @@ struct ReadingSettingsView: View {
                                 await viewModel.updateUnreadBadge()
                             }
                         }
+                        .accessibilityIdentifier(AccessibilityID.Settings.unreadBadgeToggle)
 
                     Text("Shows the number of unread articles as a badge on the app icon. Updates when you open the app or archive an article.")
                         .font(.caption)

@@ -1,0 +1,89 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Archives from the reader under each "After Archiving" setting: open the next
+# article, return to the list, stay.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E advance Three"
+      KEY: "three"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E advance Two"
+      KEY: "two"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E advance One"
+      KEY: "one"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.one}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.archive"
+- tapOn: "Archive"
+# Default: the next article opens. Which one depends on what else is on the server.
+- extendedWaitUntil:
+    notVisible: "E2E advance One"
+    timeout: 15000
+- assertVisible:
+    id: "reader.menuButton"
+- runFlow: subflows/restart_app.yaml
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "After Archiving.*"
+      OPTION: "Return to List"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.two}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.archive"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    notVisible:
+      id: "reader.menuButton"
+    timeout: 15000
+- assertVisible:
+    id: "bookmarks.list"
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "After Archiving.*"
+      OPTION: "Stay on Article"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.three}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.archive"
+- tapOn: "Archive"
+- tapOn:
+    id: "reader.menuButton"
+- assertVisible: "Unarchive"

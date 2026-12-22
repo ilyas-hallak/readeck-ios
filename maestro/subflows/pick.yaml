@@ -1,0 +1,9 @@
+appId: de.ilyashallak.readeck
+---
+# Picks OPTION in the settings menu PICKER, both as regex on the visible text.
+- scrollUntilVisible:
+    element: "${PICKER}"
+    direction: DOWN
+    centerElement: true
+- tapOn: "${PICKER}"
+- tapOn: "${OPTION}"

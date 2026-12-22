@@ -1,0 +1,14 @@
+appId: de.ilyashallak.readeck
+---
+# Switches to TAB: all, unread, favorite, archived or search. Scrolling down
+# shrinks the tab bar to one round button at the left, a tap on it brings the
+# whole bar back.
+- runFlow:
+    when:
+      notVisible:
+        id: "bookmarks.tab.${TAB}"
+    commands:
+      - tapOn:
+          point: "13%,94%"
+- tapOn:
+    id: "bookmarks.tab.${TAB}"

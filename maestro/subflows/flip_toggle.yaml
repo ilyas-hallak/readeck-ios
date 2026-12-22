@@ -1,0 +1,12 @@
+appId: de.ilyashallak.readeck
+---
+# Flips the switch with the identifier TOGGLE_ID in a settings list.
+- scrollUntilVisible:
+    element:
+      id: "${TOGGLE_ID}"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "${TOGGLE_ID}"
+    # The center of a toggle row is its label, the switch sits at the trailing edge.
+    point: "90%,50%"

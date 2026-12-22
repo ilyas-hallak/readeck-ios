@@ -192,7 +192,7 @@ if UIDevice.isPhone {
 
 ### Current Test Coverage
 - **Unit Tests:** `readeckTests/` (basic coverage)
-- **E2E Tests:** `maestro/` smoke suite, see `docs/Maestro-E2E.md`
+- **E2E Tests:** `maestro/` regression suite, see `docs/Maestro-E2E.md`
 
 ### Testing Philosophy
 - Protocol-based DI enables easy mocking

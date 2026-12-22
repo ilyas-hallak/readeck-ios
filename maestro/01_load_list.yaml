@@ -1,4 +1,7 @@
 appId: de.ilyashallak.readeck
+tags:
+  - smoke
+  - full
 ---
 # Smoke check: a pre-authenticated launch lands straight on the bookmark list.
 - runFlow: subflows/launch_signed_in.yaml

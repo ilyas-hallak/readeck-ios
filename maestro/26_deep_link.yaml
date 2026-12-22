@@ -1,0 +1,23 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# A readeck:// link, as the share extension sends it, opens the article on top
+# of the list.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E deep link"
+- runFlow: subflows/launch_signed_in.yaml
+- openLink: "readeck://bookmark/${output.bookmark}"
+- runFlow:
+    when:
+      visible: "Open|Öffnen"
+    commands:
+      - tapOn: "Open|Öffnen"
+- extendedWaitUntil:
+    visible: "Highlightable opening words.*"
+    timeout: 20000
+- tapOn: "Done"
+- assertVisible:
+    id: "bookmarks.list"

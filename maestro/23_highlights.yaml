@@ -1,0 +1,39 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Highlights a word, finds it in the annotations list and removes it again.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E highlights"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- longPressOn: "Highlightable opening words.*"
+- assertVisible: "Highlight"
+# The color buttons have no name, only their size tells them apart.
+- tapOn:
+    rightOf: "Highlight"
+    width: 41
+    height: 41
+    tolerance: 2
+    index: 0
+- extendedWaitUntil:
+    notVisible: "Highlight"
+    timeout: 10000
+- tapOn:
+    id: "reader.menuButton"
+- tapOn: "Annotations"
+- assertVisible: "opening.*"
+- takeScreenshot: annotations_list
+- tapOn: "Close"
+- tapOn: "opening"
+- assertVisible: "Remove Highlight"
+- tapOn: "Remove"
+- tapOn:
+    id: "reader.menuButton"
+- assertVisible: "Manage Labels"
+- assertNotVisible: "Annotations"

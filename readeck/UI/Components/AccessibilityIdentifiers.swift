@@ -27,6 +27,9 @@ enum AccessibilityID {
         static let shareMenuItem = "reader.menu.share"
         static let readerSettingsMenuItem = "reader.menu.readerSettings"
         static let archiveMenuItem = "reader.menu.archive"
+        static let favoriteButton = "reader.favoriteButton"
+        static let archiveButton = "reader.archiveButton"
+        static let openOriginalButton = "reader.openOriginalButton"
     }
 
     enum ShareSheet {
@@ -43,6 +46,32 @@ enum AccessibilityID {
         static let offlineReadingRow = "settings.offlineReading.row"
         static let simulateOfflineToggle = "settings.offlineReading.simulateOfflineToggle"
         static let previewCachedArticlesRow = "settings.offlineReading.previewCachedArticlesRow"
+        static let saveImagesToggle = "settings.offlineReading.saveImagesToggle"
+        static let sortDirectionPicker = "settings.sortDirectionPicker"
+        static let listenToggle = "settings.listenToggle"
+        static let backSwipeToggle = "settings.backSwipeToggle"
+        static let unreadBadgeToggle = "settings.unreadBadgeToggle"
+    }
+
+    enum ReaderSettings {
+        static let modernReaderToggle = "readerSettings.modernReaderToggle"
+        static let hideProgressBarToggle = "readerSettings.hideProgressBarToggle"
+        static let hideWordCountToggle = "readerSettings.hideWordCountToggle"
+        static let hideHeroImageToggle = "readerSettings.hideHeroImageToggle"
+        static let hideSummaryToggle = "readerSettings.hideSummaryToggle"
+        static let horizontalMargin = "readerSettings.horizontalMargin"
+        static let lineHeight = "readerSettings.lineHeight"
+        static let fontSize = "readerSettings.fontSize"
+        static func increase(_ setting: String) -> String { "\(setting).increase" }
+        static func decrease(_ setting: String) -> String { "\(setting).decrease" }
+    }
+
+    enum Player {
+        static let miniPlayPauseButton = "player.mini.playPauseButton"
+        static let miniCloseButton = "player.mini.closeButton"
+        static let playPauseButton = "player.playPauseButton"
+        static let seekBackButton = "player.seekBackButton"
+        static let nextButton = "player.nextButton"
     }
 
     enum ReleaseNotes {

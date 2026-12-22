@@ -1,0 +1,50 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Adds a label in the reader and finds the bookmark through the label list.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E labels"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn: "Manage Labels"
+- tapOn:
+    id: "labels.searchField"
+- inputText: "${E2E_LABEL}-new"
+- tapOn:
+    id: "labels.addCustomTagButton"
+- assertVisible:
+    id: "labels.chip.${E2E_LABEL}-new"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "${E2E_LABEL}-new"
+    timeout: 10000
+- tapOn:
+    id: "BackButton"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- tapOn:
+    id: "more.row.tags"
+# The list shows its cached labels and refreshes the cache in the background, so
+# a label added a moment ago only appears on the second visit.
+- waitForAnimationToEnd
+- tapOn:
+    id: "BackButton"
+- tapOn:
+    id: "more.row.tags"
+- scrollUntilVisible:
+    element: "${E2E_LABEL}-new.*"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "${E2E_LABEL}-new.*"
+- assertVisible:
+    id: "bookmarks.row.${output.bookmark}"

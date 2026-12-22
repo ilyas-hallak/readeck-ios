@@ -1,11 +1,17 @@
 appId: de.ilyashallak.readeck
+tags:
+  - full
 ---
 # The demo server has no mail host, so "Send by Email" used to be hidden.
 # It now shows up and falls back to a local draft. The draft itself is system
 # UI (Mail, or a mailto link without a Mail account), so the flow stops there.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E email"
 - runFlow: subflows/launch_signed_in.yaml
 - tapOn:
-    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+    id: "bookmarks.row.${output.bookmark}"
 - tapOn:
     id: "reader.menuButton"
 - tapOn:

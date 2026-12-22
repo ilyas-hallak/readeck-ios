@@ -1,0 +1,28 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Scrolls a list with 51 bookmarks to its end, the last one is on the second page.
+- runScript:
+    file: scripts/seed_pages.js
+    env:
+      LABEL: "${E2E_LABEL}-pages"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- tapOn:
+    id: "more.row.tags"
+- scrollUntilVisible:
+    element: "${E2E_LABEL}-pages.*"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "${E2E_LABEL}-pages.*"
+- assertVisible: "E2E page entry 51"
+- scrollUntilVisible:
+    element:
+      id: "bookmarks.row.${output.oldest}"
+    direction: DOWN
+    speed: 90
+    timeout: 120000

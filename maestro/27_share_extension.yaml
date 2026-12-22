@@ -1,0 +1,32 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Hands a link to the share extension, started from the app's own share sheet.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E share extension"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.share"
+- tapOn:
+    id: "shareSheet.option.originalLink"
+- extendedWaitUntil:
+    visible: "Copy|Kopieren"
+    timeout: 30000
+- tapOn: "de\\.ilyashallak.*|readeck"
+- extendedWaitUntil:
+    visible:
+      id: "shareExtension.titleField"
+    timeout: 20000
+- takeScreenshot: share_extension
+- assertVisible: ".*example\\.com.*"
+# Not saved: Maestro loses sight of the extension once the keyboard closes, so it
+# can't make sure the bookmark carries the run's label for the cleanup.

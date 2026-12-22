@@ -1,11 +1,17 @@
 appId: de.ilyashallak.readeck
+tags:
+  - full
 ---
 # Expands the article summary and checks the on-device hint. The simulator has
 # no language model, so the card usually ends in its error state, the hint has
 # to show up there as well.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E summary"
 - runFlow: subflows/launch_signed_in.yaml
 - tapOn:
-    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+    id: "bookmarks.row.${output.bookmark}"
 - tapOn: "Summarize|Zusammenfassen"
 - assertVisible: "Runs on your device. Nothing leaves it.|Läuft auf deinem Gerät. Nichts verlässt es."
 - takeScreenshot: summary_on_device_hint

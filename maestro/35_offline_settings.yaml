@@ -1,0 +1,32 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Turns offline reading on and its images off, both stay that way after a restart.
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.offlineReading.enableToggle"
+- tapOn:
+    id: "settings.offlineReading.row"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.offlineReading.saveImagesToggle"
+- runFlow: subflows/restart_app.yaml
+- runFlow: subflows/open_settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "settings.offlineReading.row"
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: "settings.offlineReading.enableToggle"
+    checked: true
+- tapOn:
+    id: "settings.offlineReading.row"
+- assertVisible:
+    id: "settings.offlineReading.saveImagesToggle"
+    checked: false
