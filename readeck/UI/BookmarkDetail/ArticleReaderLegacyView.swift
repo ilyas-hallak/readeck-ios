@@ -284,6 +284,7 @@ struct ArticleReaderLegacyView: View {
                     } label: {
                         Label("Share".localized, systemImage: "square.and.arrow.up")
                     }
+                    .accessibilityIdentifier(AccessibilityID.Reader.shareMenuItem)
 
                     Button {
                         showingFontSettings = true
@@ -303,6 +304,7 @@ struct ArticleReaderLegacyView: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityIdentifier(AccessibilityID.Reader.menuButton)
             }
         }
         .sheet(isPresented: $showingLabelsSheet) {

@@ -1,0 +1,42 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Opens and closes every sheet of the legal and support section.
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- scrollUntilVisible:
+    element: "What's New.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "What's New.*"
+- assertVisible: "Version .*"
+- tapOn: "Done|Close"
+- scrollUntilVisible:
+    element: "Privacy Policy"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Privacy Policy"
+- assertVisible: "Privacy Policy"
+- tapOn: "Done|Close"
+- scrollUntilVisible:
+    element: "Legal Notice"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Legal Notice"
+- assertVisible: "Legal Notice"
+- tapOn: "Done|Close"
+- scrollUntilVisible:
+    element: "Open Source Licenses"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Open Source Licenses"
+- assertVisible: "Open Source Licenses"
+- tapOn: "Done|Close"
+- scrollUntilVisible:
+    element: "Hall of Fame"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Hall of Fame"
+- assertVisible: "Hall of Fame"
+- tapOn: "Done|Close"

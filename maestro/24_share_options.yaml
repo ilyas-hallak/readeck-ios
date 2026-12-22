@@ -1,0 +1,49 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Follows the share options that end in the system share sheet up to that sheet.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E share options"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.share"
+- tapOn:
+    id: "shareSheet.option.originalLink"
+- extendedWaitUntil:
+    visible: "Copy|Kopieren"
+    timeout: 30000
+- takeScreenshot: share_originalLink
+- tapOn: "Close|Schließen"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.share"
+- tapOn:
+    id: "shareSheet.option.readeckLink"
+- extendedWaitUntil:
+    visible: "Copy|Kopieren"
+    timeout: 30000
+- takeScreenshot: share_readeckLink
+- tapOn: "Close|Schließen"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.share"
+- tapOn:
+    id: "shareSheet.option.pdf"
+- extendedWaitUntil:
+    visible: "Copy|Kopieren"
+    timeout: 30000
+- takeScreenshot: share_pdf
+- tapOn: "Close|Schließen"
+- assertVisible:
+    id: "reader.menuButton"

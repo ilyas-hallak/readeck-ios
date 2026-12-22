@@ -1,0 +1,90 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Changes every group of the reader settings, restarts the app and checks both
+# the article and the settings screen still show the new values.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E reader look"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Reader Settings.*"
+- tapOn: "Progress Style.*"
+- scrollUntilVisible:
+    element: "Percent in Corner.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Percent in Corner.*"
+- tapOn:
+    id: "BackButton"
+- assertVisible: ".*Percent in Corner.*"
+- tapOn: "Font family.*"
+- tapOn: "Literata.*"
+- tapOn:
+    id: "BackButton"
+- tapOn: "XL"
+- scrollUntilVisible:
+    element: "Sepia"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Sepia"
+- scrollUntilVisible:
+    element:
+      id: "readerSettings.lineHeight.increase"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "readerSettings.horizontalMargin.increase"
+- tapOn:
+    id: "readerSettings.lineHeight.increase"
+- assertVisible: "17px"
+- assertVisible: "1\\.5"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "readerSettings.hideWordCountToggle"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "readerSettings.hideHeroImageToggle"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "readerSettings.hideSummaryToggle"
+- runFlow: subflows/restart_app.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- assertNotVisible: ".* words • .*"
+- assertNotVisible: "Summarize"
+- takeScreenshot: reader_sepia_literata_xl
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.readerSettings"
+- assertVisible: ".*Percent in Corner.*"
+- assertVisible: ".*Literata.*"
+- scrollUntilVisible:
+    element: "17px"
+    direction: DOWN
+- assertVisible: "1\\.5"
+- scrollUntilVisible:
+    element:
+      id: "readerSettings.hideSummaryToggle"
+    direction: DOWN
+- assertVisible:
+    id: "readerSettings.hideWordCountToggle"
+    checked: true
+- assertVisible:
+    id: "readerSettings.hideHeroImageToggle"
+    checked: true
+- assertVisible:
+    id: "readerSettings.hideSummaryToggle"
+    checked: true

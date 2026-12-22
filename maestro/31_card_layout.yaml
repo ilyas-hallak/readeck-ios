@@ -1,0 +1,49 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Goes through the card layouts and checks the list still shows its bookmarks.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E card layout"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Card Layout.*"
+- tapOn: "Compact.*"
+- assertVisible: "Card Layout.*|Compact"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- scrollUntilVisible:
+    element:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: DOWN
+- takeScreenshot: card_layout_compact
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Card Layout.*"
+- tapOn: "Natural.*"
+- assertVisible: "Card Layout.*|Natural"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- scrollUntilVisible:
+    element:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: DOWN
+- takeScreenshot: card_layout_natural
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Card Layout.*"
+- tapOn: "Magazine.*"
+- assertVisible: "Card Layout.*|Magazine"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- scrollUntilVisible:
+    element:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: DOWN
+- takeScreenshot: card_layout_magazine

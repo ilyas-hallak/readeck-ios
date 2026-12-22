@@ -1,7 +1,13 @@
 appId: de.ilyashallak.readeck
+tags:
+  - full
 ---
 # Opens the reader settings from the article menu in German and checks labels
 # that used to stay English in every language.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E reader settings"
 - launchApp:
     clearState: true
     arguments:
@@ -19,7 +25,7 @@ appId: de.ilyashallak.readeck
           id: "releaseNotes.doneButton"
 - runFlow: subflows/dismiss_paste_dialog.yaml
 - tapOn:
-    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+    id: "bookmarks.row.${output.bookmark}"
 - assertVisible: ".*Wörter • .* Min. Lesezeit"
 - tapOn:
     id: "reader.menuButton"

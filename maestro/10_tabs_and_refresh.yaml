@@ -1,0 +1,74 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Every tab and type list shows what belongs there, and pulling down loads
+# bookmarks that were added elsewhere.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E tab favorite"
+      KEY: "favorite"
+      IS_MARKED: "true"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E tab archived"
+      KEY: "archived"
+      IS_ARCHIVED: "true"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "favorite"
+- assertVisible:
+    id: "bookmarks.row.${output.favorite}"
+- assertNotVisible:
+    id: "bookmarks.row.${output.archived}"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "archived"
+- assertVisible:
+    id: "bookmarks.row.${output.archived}"
+- assertNotVisible:
+    id: "bookmarks.row.${output.favorite}"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- assertVisible:
+    id: "bookmarks.row.${output.favorite}"
+- assertNotVisible:
+    id: "bookmarks.row.${output.archived}"
+# Created while the list is on screen, so only pulling can bring it in.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E pull to refresh"
+      KEY: "fresh"
+- assertNotVisible:
+    id: "bookmarks.row.${output.fresh}"
+- swipe:
+    start: "50%,30%"
+    end: "50%,85%"
+- assertVisible:
+    id: "bookmarks.row.${output.fresh}"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- tapOn:
+    id: "more.row.article"
+- assertVisible:
+    id: "bookmarks.row.${output.fresh}"
+- tapOn: "Back|More"
+- tapOn:
+    id: "more.row.videos"
+- assertNotVisible:
+    id: "bookmarks.row.${output.fresh}"
+- tapOn: "Back|More"
+- tapOn:
+    id: "more.row.pictures"
+- assertNotVisible:
+    id: "bookmarks.row.${output.fresh}"

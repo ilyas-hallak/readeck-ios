@@ -1,0 +1,88 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Changes every picker and toggle of the settings screen and checks the values
+# are still there after a restart.
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "Theme.*"
+      OPTION: "OLED"
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "Open links in.*"
+      OPTION: "Default Browser"
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "Tag sort order.*"
+      OPTION: "Alphabetically"
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "Bookmark sort by.*"
+      OPTION: "Title"
+- tapOn:
+    id: "settings.sortDirectionPicker"
+    # Both sort pickers share a list row, anywhere but on the value the first one opens.
+    point: "90%,50%"
+- tapOn: "Ascending"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.listenToggle"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.backSwipeToggle"
+- runFlow:
+    file: subflows/pick.yaml
+    env:
+      PICKER: "After Archiving.*"
+      OPTION: "Return to List"
+# Right below the picker, scrolling again could push it under the navigation bar.
+- tapOn:
+    id: "settings.unreadBadgeToggle"
+    point: "90%,50%"
+# Turning the badge on asks for the permission to show it.
+- runFlow:
+    when:
+      visible: "Allow|Erlauben"
+    commands:
+      - tapOn: "Allow|Erlauben"
+- takeScreenshot: settings_before_restart
+- assertVisible:
+    id: "settings.unreadBadgeToggle"
+    checked: true
+- runFlow: subflows/restart_app.yaml
+- runFlow: subflows/open_settings.yaml
+- takeScreenshot: settings_after_restart_top
+- assertVisible: ".*OLED.*"
+- assertVisible: ".*Default Browser.*"
+- assertVisible: ".*Alphabetically.*"
+- assertVisible: ".*Title.*"
+- assertVisible: ".*Ascending.*"
+- scrollUntilVisible:
+    element:
+      id: "settings.backSwipeToggle"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: settings_after_restart_reading
+- assertVisible:
+    id: "settings.listenToggle"
+    checked: true
+- assertVisible:
+    id: "settings.backSwipeToggle"
+    checked: true
+- assertVisible: ".*Return to List.*"
+- scrollUntilVisible:
+    element:
+      id: "settings.unreadBadgeToggle"
+    direction: DOWN
+- assertVisible:
+    id: "settings.unreadBadgeToggle"
+    checked: true

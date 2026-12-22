@@ -115,6 +115,7 @@ struct PlayerSheetView: View {
                     .font(.title2)
                     .foregroundColor(.primary)
             }
+            .accessibilityIdentifier(AccessibilityID.Player.seekBackButton)
 
             // Play/Pause
             Button(action: {
@@ -128,6 +129,7 @@ struct PlayerSheetView: View {
                     .font(.system(size: 56))
                     .foregroundColor(.accentColor)
             }
+            .accessibilityIdentifier(AccessibilityID.Player.playPauseButton)
 
             // Next article
             Button(action: { viewModel.skipToNext() }) {
@@ -136,6 +138,7 @@ struct PlayerSheetView: View {
                     .foregroundColor(viewModel.queueCount > 1 ? .primary : .secondary)
             }
             .disabled(viewModel.queueCount <= 1)
+            .accessibilityIdentifier(AccessibilityID.Player.nextButton)
         }
     }
 

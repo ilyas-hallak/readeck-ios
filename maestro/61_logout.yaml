@@ -1,0 +1,32 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Logs out and stays logged out after a restart. Logging out revokes the token
+# on the server, so this flow has a session of its own.
+- launchApp:
+    clearState: true
+    arguments:
+      e2eEndpoint: "${E2E_ENDPOINT}"
+      e2eOAuthAccessToken: "${E2E_LOGOUT_ACCESS_TOKEN}"
+      e2eOAuthClientId: "${E2E_LOGOUT_CLIENT_ID}"
+      AppleLanguages: "(en)"
+      AppleLocale: "en_US"
+- tapOn:
+    id: "releaseNotes.doneButton"
+- runFlow: subflows/dismiss_paste_dialog.yaml
+- runFlow: subflows/open_settings.yaml
+- scrollUntilVisible:
+    element: "Logout"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Logout"
+- assertVisible: "Are you sure you want to log out.*"
+- tapOn:
+    text: "Logout"
+    index: 1
+- extendedWaitUntil:
+    visible: "Enter your Readeck server"
+    timeout: 15000
+- runFlow: subflows/restart_app.yaml
+- assertVisible: "Enter your Readeck server"

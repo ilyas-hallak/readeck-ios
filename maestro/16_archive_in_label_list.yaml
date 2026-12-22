@@ -1,0 +1,71 @@
+appId: de.ilyashallak.readeck
+tags:
+  - known-bug
+---
+# Archives from the reader in a label list, each time the next article of that
+# list should open. The app sometimes opens an article from outside the list or
+# freezes instead, see docs/Maestro-E2E.md.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E hang Four"
+      KEY: "four"
+      EXTRA_LABEL: "${E2E_LABEL}-hang"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E hang Three"
+      KEY: "three"
+      EXTRA_LABEL: "${E2E_LABEL}-hang"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E hang Two"
+      KEY: "two"
+      EXTRA_LABEL: "${E2E_LABEL}-hang"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E hang One"
+      KEY: "one"
+      EXTRA_LABEL: "${E2E_LABEL}-hang"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- tapOn:
+    id: "more.row.tags"
+- scrollUntilVisible:
+    element: "${E2E_LABEL}-hang.*"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "${E2E_LABEL}-hang.*"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.one}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.archive"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    visible: "E2E hang Two"
+    timeout: 15000
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.archive"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    visible: "E2E hang Three"
+    timeout: 15000
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.archive"
+- tapOn: "Archive"
+- extendedWaitUntil:
+    visible: "E2E hang Four"
+    timeout: 15000

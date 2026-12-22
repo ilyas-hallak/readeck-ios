@@ -1,23 +1,34 @@
 appId: de.ilyashallak.readeck
+tags:
+  - smoke
+  - full
 ---
 # Regression test for cb#39: archiving one unread bookmark used to make other
 # unread bookmarks disappear from the list until you left and came back.
-# scripts/e2e.sh seeds two unread, e2e-labelled bookmarks before this runs and
-# passes their ids as E2E_BOOKMARK_A_ID / E2E_BOOKMARK_B_ID.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E archive A"
+      KEY: "first"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E archive B"
+      KEY: "second"
 - runFlow: subflows/launch_signed_in.yaml
 - tapOn:
     id: "bookmarks.tab.unread"
 - assertVisible:
-    id: "bookmarks.row.${E2E_BOOKMARK_A_ID}"
+    id: "bookmarks.row.${output.first}"
 - assertVisible:
-    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+    id: "bookmarks.row.${output.second}"
 - swipe:
     from:
-      id: "bookmarks.row.${E2E_BOOKMARK_A_ID}"
+      id: "bookmarks.row.${output.first}"
     direction: RIGHT
 - tapOn:
     id: "bookmarks.swipe.archive"
 - assertNotVisible:
-    id: "bookmarks.row.${E2E_BOOKMARK_A_ID}"
+    id: "bookmarks.row.${output.first}"
 - assertVisible:
-    id: "bookmarks.row.${E2E_BOOKMARK_B_ID}"
+    id: "bookmarks.row.${output.second}"

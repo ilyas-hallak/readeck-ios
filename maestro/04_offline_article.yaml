@@ -1,4 +1,7 @@
 appId: de.ilyashallak.readeck
+tags:
+  - smoke
+  - full
 ---
 # Regression test for cb#45: a cached article should still open while offline.
 # Enables offline reading, syncs, then opens whatever Preview Cached Articles

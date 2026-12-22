@@ -100,6 +100,7 @@ struct FontSelectionView: View {
         if ArticleReaderAvailability.isNativeReaderSupported {
             Section {
                 Toggle("Modern Reader", isOn: $useNativeWebView)
+                    .accessibilityIdentifier(AccessibilityID.ReaderSettings.modernReaderToggle)
                 if #available(iOS 26.0, *), showsProgressStyle {
                     NavigationLink {
                         ReadingProgressStyleView(viewModel: viewModel)
@@ -190,6 +191,7 @@ struct FontSelectionView: View {
                     stepperRow(
                         value: $viewModel.fontSizeNumeric,
                         label: "\(Int(viewModel.fontSizeNumeric))px",
+                        identifier: AccessibilityID.ReaderSettings.fontSize,
                         range: 10...30,
                         step: 1
                     ) {
@@ -294,6 +296,7 @@ struct FontSelectionView: View {
                 stepperRow(
                     value: $viewModel.horizontalMargin,
                     label: "\(Int(viewModel.horizontalMargin))px",
+                    identifier: AccessibilityID.ReaderSettings.horizontalMargin,
                     range: 0...40,
                     step: 1
                 ) {
@@ -307,6 +310,7 @@ struct FontSelectionView: View {
                 stepperRow(
                     value: $viewModel.lineHeight,
                     label: String(format: "%.1f", viewModel.lineHeight),
+                    identifier: AccessibilityID.ReaderSettings.lineHeight,
                     range: 1.0...2.5,
                     step: 0.1
                 ) {
@@ -323,6 +327,7 @@ struct FontSelectionView: View {
     private func stepperRow(
         value: Binding<Double>,
         label: String,
+        identifier: String,
         range: ClosedRange<Double>,
         step: Double,
         onChanged: @escaping () -> Void
@@ -343,6 +348,7 @@ struct FontSelectionView: View {
             }
             .buttonStyle(.plain)
             .disabled(value.wrappedValue <= range.lowerBound)
+            .accessibilityIdentifier(AccessibilityID.ReaderSettings.decrease(identifier))
 
             Text(label)
                 .font(.subheadline)
@@ -364,6 +370,7 @@ struct FontSelectionView: View {
             }
             .buttonStyle(.plain)
             .disabled(value.wrappedValue >= range.upperBound)
+            .accessibilityIdentifier(AccessibilityID.ReaderSettings.increase(identifier))
         }
     }
 
@@ -384,16 +391,19 @@ struct FontSelectionView: View {
                     guard !viewModel.isLoading else { return }
                     Task { await viewModel.saveVisibilitySettings() }
                 }
+                .accessibilityIdentifier(AccessibilityID.ReaderSettings.hideWordCountToggle)
             Toggle("Hide hero image", isOn: $viewModel.hideHeroImage)
                 .onChange(of: viewModel.hideHeroImage) {
                     guard !viewModel.isLoading else { return }
                     Task { await viewModel.saveVisibilitySettings() }
                 }
+                .accessibilityIdentifier(AccessibilityID.ReaderSettings.hideHeroImageToggle)
             Toggle("Hide article summary", isOn: $viewModel.hideSummary)
                 .onChange(of: viewModel.hideSummary) {
                     guard !viewModel.isLoading else { return }
                     Task { await viewModel.saveVisibilitySettings() }
                 }
+                .accessibilityIdentifier(AccessibilityID.ReaderSettings.hideSummaryToggle)
         } header: {
             Text("Visibility")
         }

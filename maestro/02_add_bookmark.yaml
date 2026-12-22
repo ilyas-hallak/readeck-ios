@@ -1,4 +1,7 @@
 appId: de.ilyashallak.readeck
+tags:
+  - smoke
+  - full
 ---
 # Adds a bookmark through the UI and tags it with this run's e2e label so
 # scripts/e2e.sh can clean it up afterwards, same as the bookmarks it seeds

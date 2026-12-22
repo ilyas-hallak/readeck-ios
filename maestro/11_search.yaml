@@ -1,0 +1,24 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Search finds a bookmark by its title and says so when nothing matches.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "Quokka${E2E_LABEL}"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- tapOn: "Search bookmarks\\.\\.\\.|Search"
+- inputText: "Quokka${E2E_LABEL}"
+- extendedWaitUntil:
+    visible: ".*example\\.com.*"
+    timeout: 15000
+- eraseText: 60
+- inputText: "nothing matches ${E2E_LABEL} zzz"
+- extendedWaitUntil:
+    visible: "No results"
+    timeout: 15000

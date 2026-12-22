@@ -1,0 +1,9 @@
+appId: de.ilyashallak.readeck
+---
+# Kills and reopens the app with everything it stored, to check what survives.
+- launchApp:
+    stopApp: true
+    clearState: false
+    arguments:
+      AppleLanguages: "(en)"
+      AppleLocale: "en_US"

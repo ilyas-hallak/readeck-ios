@@ -1,0 +1,79 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# What the app shows while offline: cached articles under Unread, a hint in the
+# other tabs, no archiving from the reader menu. Then the way back online.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E offline"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.offlineReading.enableToggle"
+- scrollUntilVisible:
+    element:
+      id: "settings.offlineReading.syncNowButton"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "settings.offlineReading.syncNowButton"
+- extendedWaitUntil:
+    visible: ".*articles cached.*"
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: "settings.offlineReading.syncNowButton"
+      enabled: true
+    timeout: 60000
+- tapOn:
+    id: "settings.offlineReading.row"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.offlineReading.simulateOfflineToggle"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "favorite"
+- assertVisible: "Offline Mode"
+- assertVisible: "Only unread articles are cached for offline reading"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- assertVisible: "Offline mode, showing cached articles\\."
+# Whatever was cached first, the demo server has bookmarks of its own.
+- tapOn:
+    id: "bookmarks.row.*"
+    index: 0
+- tapOn:
+    id: "reader.menuButton"
+- assertVisible:
+    id: "reader.menu.archive"
+    enabled: false
+- tapOn:
+    point: "50%,90%"
+- tapOn:
+    id: "BackButton"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.offlineReading.simulateOfflineToggle"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "favorite"
+- assertNotVisible: "Offline Mode"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- assertNotVisible: "Offline mode, showing cached articles\\."

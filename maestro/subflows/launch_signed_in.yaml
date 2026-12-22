@@ -1,13 +1,17 @@
 appId: de.ilyashallak.readeck
 ---
 # Fresh launch with the session scripts/e2e.sh fetched, past the What's New
-# sheet and any "Allow Paste" dialog left over from an earlier flow.
+# sheet and any "Allow Paste" dialog left over from an earlier flow. Clearing the
+# state also resets every app setting, so flows never see each other's changes.
+# The app runs in English whatever the simulator speaks, flows can match its texts.
 - launchApp:
     clearState: true
     arguments:
       e2eEndpoint: "${E2E_ENDPOINT}"
       e2eOAuthAccessToken: "${E2E_ACCESS_TOKEN}"
       e2eOAuthClientId: "${E2E_CLIENT_ID}"
+      AppleLanguages: "(en)"
+      AppleLocale: "en_US"
 - runFlow:
     when:
       visible:

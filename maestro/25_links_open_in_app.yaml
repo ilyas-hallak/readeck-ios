@@ -1,0 +1,28 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# The original page and links in the article open in the in-app browser.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E links"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- tapOn:
+    id: "reader.openOriginalButton"
+- extendedWaitUntil:
+    visible: "Done|Fertig|Close|Schließen"
+    timeout: 20000
+- takeScreenshot: in_app_browser
+- tapOn: "Done|Fertig|Close|Schließen"
+- tapOn: "Link to example.com"
+- extendedWaitUntil:
+    visible: "Done|Fertig|Close|Schließen"
+    timeout: 20000
+- tapOn: "Done|Fertig|Close|Schließen"
+- assertVisible:
+    id: "reader.menuButton"

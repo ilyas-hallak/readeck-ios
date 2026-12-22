@@ -1,0 +1,35 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Switches to the legacy reader and opens an article and its menu there.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E legacy reader"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Reader Settings.*"
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "readerSettings.modernReaderToggle"
+- assertNotVisible: "Progress Style.*"
+- tapOn:
+    id: "BackButton"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- assertVisible: ".* words • .*"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "reader.menu.share"
+- assertVisible:
+    id: "shareSheet.option.readeckLink"
+- takeScreenshot: legacy_reader

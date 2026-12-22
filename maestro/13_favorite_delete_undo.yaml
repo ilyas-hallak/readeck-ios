@@ -1,0 +1,86 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Favorites and unfavorites from the list, takes a delete back within its
+# countdown, then lets a second delete go through.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E favorite and delete"
+      EXTRA_LABEL: "${E2E_LABEL}-delete"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- swipe:
+    from:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: RIGHT
+- tapOn:
+    id: "bookmarks.swipe.favorite"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "favorite"
+- assertVisible:
+    id: "bookmarks.row.${output.bookmark}"
+- swipe:
+    from:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: RIGHT
+- tapOn:
+    id: "bookmarks.swipe.favorite"
+- assertNotVisible:
+    id: "bookmarks.row.${output.bookmark}"
+- runFlow: subflows/open_settings.yaml
+- tapOn: "Card Layout.*"
+- tapOn: "Compact.*"
+- tapOn:
+    id: "BackButton"
+# The label's list holds just this bookmark, so its row is always in the same spot.
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "search"
+- tapOn:
+    id: "more.row.tags"
+- scrollUntilVisible:
+    element: "${E2E_LABEL}-delete.*"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "${E2E_LABEL}-delete.*"
+- assertVisible:
+    id: "bookmarks.row.${output.bookmark}"
+- swipe:
+    from:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: LEFT
+- assertVisible:
+    id: "bookmarks.swipe.delete"
+# Maestro waits for a still screen between two commands, and the countdown keeps
+# it moving until the three seconds to undo are over. So both taps are one command:
+# in the compact layout "Delete" and the "Undo" that follows overlap at this point.
+- tapOn:
+    point: "361,240"
+    repeat: 2
+    delay: 1200
+- assertNotVisible: "Undo"
+- swipe:
+    start: "50%,30%"
+    end: "50%,85%"
+- assertVisible:
+    id: "bookmarks.row.${output.bookmark}"
+- swipe:
+    from:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: LEFT
+- assertVisible:
+    id: "bookmarks.swipe.delete"
+- tapOn:
+    id: "bookmarks.swipe.delete"
+- extendedWaitUntil:
+    notVisible:
+      id: "bookmarks.row.${output.bookmark}"
+    timeout: 15000

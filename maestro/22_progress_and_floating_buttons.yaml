@@ -1,0 +1,46 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Jumps to the stored position, reads to the end, favorites with the floating
+# button and resets the progress from the list.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E progress"
+      READ_PROGRESS: "50"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- tapOn: "Jump to last read position \\(50%\\)"
+- extendedWaitUntil:
+    notVisible: "Highlightable opening words.*"
+    timeout: 10000
+- repeat:
+    times: 12
+    while:
+      notVisible:
+        id: "reader.favoriteButton"
+    commands:
+      - swipe:
+          start: "50%,80%"
+          end: "50%,15%"
+          duration: 200
+- tapOn:
+    id: "reader.favoriteButton"
+- runFlow: subflows/restart_app.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "favorite"
+- longPressOn:
+    id: "bookmarks.row.${output.bookmark}"
+- tapOn: "Reset progress"
+- tapOn:
+    id: "bookmarks.row.${output.bookmark}"
+- extendedWaitUntil:
+    visible: "Highlightable opening words.*"
+    timeout: 20000
+- assertNotVisible: "Jump to last read position.*"

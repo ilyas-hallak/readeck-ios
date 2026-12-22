@@ -1,0 +1,89 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Turns on Listen to Article and plays, pauses and queues articles.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E listen one"
+      KEY: "one"
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E listen two"
+      KEY: "two"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- runFlow:
+    file: subflows/flip_toggle.yaml
+    env:
+      TOGGLE_ID: "settings.listenToggle"
+- tapOn: "Language & Voices"
+- tapOn: "English \\(UK\\).*"
+- assertVisible: "Automatic \\(best available\\)"
+- tapOn:
+    id: "BackButton"
+- tapOn:
+    id: "BackButton"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.one}"
+- tapOn: "Read article aloud"
+- tapOn:
+    id: "BackButton"
+- assertVisible:
+    id: "player.mini.playPauseButton"
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.two}"
+- tapOn: "Listen Next"
+- tapOn:
+    id: "BackButton"
+- assertVisible: "2 articles in queue"
+# The mini player ignores some taps, see docs/Maestro-E2E.md.
+- repeat:
+    while:
+      notVisible:
+        id: "player.seekBackButton"
+    times: 6
+    commands:
+      - tapOn: "2 articles in queue"
+- assertVisible:
+    id: "player.seekBackButton"
+- takeScreenshot: player_sheet
+- tapOn:
+    id: "player.playPauseButton"
+- tapOn:
+    id: "player.playPauseButton"
+# The speed is below the edge of the half open sheet.
+- swipe:
+    start: "50%,50%"
+    end: "50%,8%"
+- takeScreenshot: player_sheet_large
+- tapOn: ".*[0-9]x"
+- tapOn: "0\\.75x"
+- assertVisible: ".*0\\.75x.*"
+- tapOn:
+    id: "player.nextButton"
+- assertNotVisible: "E2E listen one"
+- swipe:
+    start: "50%,9%"
+    end: "50%,98%"
+- takeScreenshot: player_closed
+- repeat:
+    while:
+      visible:
+        id: "player.mini.closeButton"
+    times: 6
+    commands:
+      - tapOn:
+          id: "player.mini.closeButton"
+- assertNotVisible:
+    id: "player.mini.playPauseButton"

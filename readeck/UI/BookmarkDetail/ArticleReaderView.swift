@@ -194,6 +194,7 @@ struct ArticleReaderView: View {
                         .font(.system(size: 31))
                 }
                 .disabled(viewModel.isLoading)
+                .accessibilityIdentifier(AccessibilityID.Reader.favoriteButton)
                 .glassEffect()
 
                 Button(action: {
@@ -206,6 +207,7 @@ struct ArticleReaderView: View {
                         .font(.system(size: 31))
                 }
                 .disabled(viewModel.isLoading)
+                .accessibilityIdentifier(AccessibilityID.Reader.archiveButton)
                 .glassEffect()
                 .offset(x: -52.0, y: 0.0)
             }
@@ -421,6 +423,7 @@ struct ArticleReaderView: View {
                         .font(.title3)
                         .foregroundColor(nativeSecondaryTextColor)
                 }
+                .accessibilityIdentifier(AccessibilityID.Reader.openOriginalButton)
             }
             metaInfoSection
             if viewModel.canSummarize {

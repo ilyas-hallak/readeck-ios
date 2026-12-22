@@ -1,0 +1,44 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Adds a swipe action, uses it in the list, and resets the configuration.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E swipe actions"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow: subflows/open_settings.yaml
+- scrollUntilVisible:
+    element: "Swipe Actions.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Swipe Actions.*"
+- tapOn:
+    text: "Add Action"
+    index: 0
+- tapOn: "Tags"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- swipe:
+    from:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: RIGHT
+- tapOn:
+    id: "bookmarks.swipe.showTags"
+- assertVisible: "Manage Labels"
+- tapOn: "Done"
+- runFlow: subflows/restart_app.yaml
+- runFlow: subflows/open_settings.yaml
+- scrollUntilVisible:
+    element: "Swipe Actions.*"
+    direction: DOWN
+    centerElement: true
+- assertVisible: ".*3 left, 1 right.*"
+- tapOn: "Swipe Actions.*"
+- tapOn: "Reset to Default"
+- tapOn:
+    id: "BackButton"
+- assertVisible: ".*2 left, 1 right.*"

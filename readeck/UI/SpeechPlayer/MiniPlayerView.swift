@@ -47,6 +47,7 @@ struct MiniPlayerView: View {
                         .foregroundColor(.accentColor)
                         .frame(width: 44, height: 44)
                 }
+                .accessibilityIdentifier(AccessibilityID.Player.miniPlayPauseButton)
 
                 // Close
                 if let onClose {
@@ -56,6 +57,7 @@ struct MiniPlayerView: View {
                             .foregroundColor(.secondary)
                             .frame(width: 28, height: 28)
                     }
+                    .accessibilityIdentifier(AccessibilityID.Player.miniCloseButton)
                 }
             }
             .padding(.horizontal, 16)

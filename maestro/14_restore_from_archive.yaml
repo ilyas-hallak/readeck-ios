@@ -1,0 +1,30 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Brings a bookmark back from the archive.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E restore"
+      IS_ARCHIVED: "true"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "archived"
+- swipe:
+    from:
+      id: "bookmarks.row.${output.bookmark}"
+    direction: RIGHT
+- assertVisible: "Restore"
+- tapOn:
+    id: "bookmarks.swipe.archive"
+- assertNotVisible:
+    id: "bookmarks.row.${output.bookmark}"
+- runFlow:
+    file: subflows/go_to_tab.yaml
+    env:
+      TAB: "unread"
+- assertVisible:
+    id: "bookmarks.row.${output.bookmark}"
