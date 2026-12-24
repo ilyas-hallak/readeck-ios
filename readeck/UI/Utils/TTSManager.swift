@@ -26,6 +26,9 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
     private var currentFullText = ""
     private var currentLanguage = "en-US"
     private var currentStartOffset = 0
+    /// The utterance whose end counts. Stopping one to restart it at another position or
+    /// speed still reports it as finished or cancelled, and that must not end the article.
+    private var activeUtterance: AVSpeechUtterance?
 
     @ObservationIgnored private lazy var nowPlayingManager = NowPlayingManager.shared
 
@@ -90,6 +93,7 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
 
         ensureSynthesizerReady()
 
+        activeUtterance = nil
         if synthesizer.isSpeaking {
             synthesizer.stopSpeaking(at: .immediate)
         }
@@ -119,6 +123,7 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
         utterance.rate = SpeechSpeed.rate(forMultiplier: speedMultiplier)
         utterance.pitchMultiplier = 1.0
         utterance.volume = volume
+        activeUtterance = utterance
         synthesizer.speak(utterance)
     }
 
@@ -245,6 +250,7 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
 
     func stop() {
         dispatchPrecondition(condition: .onQueue(.main))
+        activeUtterance = nil
         synthesizer.stopSpeaking(at: .immediate)
         isSpeaking = false
         currentUtterance = ""
@@ -255,8 +261,9 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        let finished = ObjectIdentifier(utterance)
         MainThread.run { [weak self] in
-            guard let self else { return }
+            guard let self, self.endActiveUtterance(finished) else { return }
             // Only update state if the synthesizer isn't already speaking a new utterance
             if !self.synthesizer.isSpeaking {
                 self.isSpeaking = false
@@ -270,8 +277,9 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        let cancelled = ObjectIdentifier(utterance)
         MainThread.run { [weak self] in
-            guard let self else { return }
+            guard let self, self.endActiveUtterance(cancelled) else { return }
             // Only update state if the synthesizer isn't already speaking a new utterance
             if !self.synthesizer.isSpeaking {
                 self.isSpeaking = false
@@ -317,6 +325,13 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
             self.onPositionUpdate?(absolutePosition)
             self.nowPlayingManager.updateNowPlayingPosition()
         }
+    }
+
+    /// Returns false for an utterance that was replaced or stopped on purpose.
+    private func endActiveUtterance(_ id: ObjectIdentifier) -> Bool {
+        guard let activeUtterance, ObjectIdentifier(activeUtterance) == id else { return false }
+        self.activeUtterance = nil
+        return true
     }
 
     func isCurrentlySpeaking() -> Bool {

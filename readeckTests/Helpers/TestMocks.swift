@@ -196,11 +196,14 @@ class TestableOfflineSyncManager: OfflineSyncManager, @unchecked Sendable {
     }
 
     override func getOfflineBookmarks() -> [ArticleURLEntity] {
-        return mockCoreDataManager.fetchAllBookmarks()
+        // The sync runs off the main thread, so go through the context's queue like the app does.
+        mockCoreDataManager.context.performAndWait { mockCoreDataManager.fetchAllBookmarks() }
     }
 
     override func deleteOfflineBookmark(_ entity: ArticleURLEntity) {
-        mockCoreDataManager.context.delete(entity)
-        try? mockCoreDataManager.context.save()
+        mockCoreDataManager.context.performAndWait {
+            mockCoreDataManager.context.delete(entity)
+            try? mockCoreDataManager.context.save()
+        }
     }
 }

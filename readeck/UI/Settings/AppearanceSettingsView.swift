@@ -101,19 +101,20 @@ struct AppearanceSettingsView: View {
                         .padding(.top, 2)
                 }
 
-                // Bookmark Sort Order
-                VStack(alignment: .leading, spacing: 4) {
-                    Picker("Bookmark sort by", selection: $generalViewModel.bookmarkSortField) {
-                        ForEach(BookmarkSortField.allCases, id: \.self) { field in
-                            Text(field.displayName).tag(field)
-                        }
+                // Bookmark sort order. Two rows, a list row with two pickers opens the
+                // first one wherever it is tapped.
+                Picker("Bookmark sort by", selection: $generalViewModel.bookmarkSortField) {
+                    ForEach(BookmarkSortField.allCases, id: \.self) { field in
+                        Text(field.displayName).tag(field)
                     }
-                    .onChange(of: generalViewModel.bookmarkSortField) {
-                        Task {
-                            await generalViewModel.saveBookmarkSortSettings()
-                        }
+                }
+                .onChange(of: generalViewModel.bookmarkSortField) {
+                    Task {
+                        await generalViewModel.saveBookmarkSortSettings()
                     }
+                }
 
+                VStack(alignment: .leading, spacing: 4) {
                     Picker("Sort direction", selection: $generalViewModel.bookmarkSortDirection) {
                         ForEach(BookmarkSortDirection.allCases, id: \.self) { direction in
                             Text(direction.displayName).tag(direction)

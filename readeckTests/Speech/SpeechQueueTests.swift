@@ -1,5 +1,7 @@
 import Testing
 import Foundation
+import AVFoundation
+import Observation
 @testable import readeck
 
 /// Exercises the queue transitions through the shared TTSManager callbacks,
@@ -91,6 +93,25 @@ struct SpeechQueueTests {
         queue.clear()
     }
 
+    @Test("The end of a replaced utterance does not skip the article")
+    func replacedUtteranceDoesNotSkipTheArticle() {
+        let queue = SpeechQueue.shared
+        queue.clear()
+        queue.enqueue(makeItem(id: "A"))
+        queue.enqueue(makeItem(id: "B"))
+
+        // A speed change stops the running utterance and speaks the rest in a new one.
+        // The synthesizer reports the old one as finished.
+        TTSManager.shared.speechSynthesizer(
+            AVSpeechSynthesizer(),
+            didFinish: AVSpeechUtterance(string: "replaced")
+        )
+
+        #expect(queue.queueItems.map(\.id) == ["A", "B"])
+
+        queue.clear()
+    }
+
     @Test("A seek does not make the queue restart the article")
     func cancelFromSeekKeepsTheItemPlaying() {
         let queue = SpeechQueue.shared
@@ -104,6 +125,26 @@ struct SpeechQueueTests {
 
         #expect(queue.queueItems.map(\.id) == ["A", "B"])
         #expect(queue.currentItem?.id == "A")
+
+        queue.clear()
+    }
+
+    @Test("Spoken words do not rebuild the views that show the queue")
+    func spokenWordsKeepTheQueueViewsStill() {
+        let queue = SpeechQueue.shared
+        queue.clear()
+        queue.enqueue(makeItem(id: "A"))
+        nonisolated(unsafe) var changes = 0
+        withObservationTracking {
+            _ = queue.queueItems
+        } onChange: {
+            changes += 1
+        }
+
+        TTSManager.shared.onPositionUpdate?(5)
+
+        // Views that are rebuilt with every word miss taps.
+        #expect(changes == 0)
 
         queue.clear()
     }

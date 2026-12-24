@@ -136,4 +136,38 @@ struct LabelsRepositoryTests {
 
         #expect(labels.map(\.name) == ["swift"])
     }
+
+    @Test("refreshLabels includes a label the cache does not know yet")
+    func refreshLabelsIncludesNewLabel() async throws {
+        let (repository, api, _) = makeRepository()
+        try await repository.saveLabels([BookmarkLabelDto(name: "swift", count: 2, href: "/swift")])
+        api.getBookmarkLabelsHandler = {
+            [
+                BookmarkLabelDto(name: "swift", count: 2, href: "/swift"),
+                BookmarkLabelDto(name: "new", count: 1, href: "/new")
+            ]
+        }
+
+        let labels = try await repository.refreshLabels()
+
+        #expect(labels.map(\.name) == ["swift", "new"])
+    }
+
+    @Test("Loading and refreshing at the same time stores every label once")
+    func concurrentRefreshesDoNotDuplicateLabels() async throws {
+        for _ in 0..<20 {
+            let (repository, api, coreData) = makeRepository()
+            api.getBookmarkLabelsHandler = {
+                (0..<200).map { BookmarkLabelDto(name: "label-\($0)", count: 1, href: "") }
+            }
+
+            // What opening the labels screen does.
+            _ = try await repository.getLabels()
+            async let first = repository.refreshLabels()
+            async let second = repository.refreshLabels()
+            _ = try await (first, second)
+
+            #expect(try await fetchTags(coreData).count == 200)
+        }
+    }
 }

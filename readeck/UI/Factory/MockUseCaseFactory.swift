@@ -189,6 +189,10 @@ final class MockGetLabelsUseCase: PGetLabelsUseCase {
     func execute() async throws -> [BookmarkLabel] {
         [BookmarkLabel(name: "Test", count: 1, href: "mock-href")]
     }
+
+    func refresh() async throws -> [BookmarkLabel] {
+        try await execute()
+    }
 }
 
 final class MockCreateLabelUseCase: PCreateLabelUseCase {
