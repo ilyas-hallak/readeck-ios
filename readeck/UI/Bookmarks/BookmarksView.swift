@@ -464,7 +464,9 @@ struct BookmarksView: View {
             if viewModel.pendingChangesCount > 0 {
                 ConnectionBanner(
                     systemImage: "arrow.triangle.2.circlepath",
-                    message: "\(viewModel.pendingChangesCount) changes waiting to sync"
+                    message: viewModel.pendingChangesCount == 1
+                        ? "1 change waiting to sync"
+                        : "\(viewModel.pendingChangesCount) changes waiting to sync"
                 )
             }
         }

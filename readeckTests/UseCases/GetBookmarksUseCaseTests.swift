@@ -10,10 +10,12 @@ struct GetBookmarksUseCaseTests {
     // Set up before the use case runs and only read afterwards.
     private final class StubBookmarksRepository: PBookmarksRepository, @unchecked Sendable {
         var bookmarks: [Bookmark] = []
+        var onFetch: (() -> Void)?
 
         // swiftlint:disable:next discouraged_optional_collection
         func fetchBookmarks(state: BookmarkState?, limit: Int?, offset: Int?, search: String?, type: [BookmarkType]?, tag: String?, sort: String?) async throws -> BookmarksPage {
-            BookmarksPage(bookmarks: bookmarks, currentPage: 1, totalCount: bookmarks.count, totalPages: 1, links: nil)
+            onFetch?()
+            return BookmarksPage(bookmarks: bookmarks, currentPage: 1, totalCount: bookmarks.count, totalPages: 1, links: nil)
         }
 
         func fetchBookmark(id: String) async throws -> BookmarkDetail { fatalError("unused") }
@@ -122,5 +124,17 @@ struct GetBookmarksUseCaseTests {
         let page = try await sut.execute(state: .unread)
 
         #expect(page.bookmarks.map(\.id) == ["favorite"])
+    }
+
+    @Test("A change that syncs while the list is loading still shows, the response may be older")
+    func changeSyncedDuringFetchIsKept() async throws {
+        let pending = StubPendingBookmarkChangesRepository()
+        pending.changes["plain"] = PendingBookmarkChange(bookmarkId: "plain").merging(.favorite(true))
+        let (sut, repository) = makeSUT(pendingChangesRepository: pending)
+        repository.onFetch = { pending.changes = [:] }
+
+        let page = try await sut.execute(state: .unread)
+
+        #expect(page.bookmarks.first { $0.id == "plain" }?.isMarked == true)
     }
 }

@@ -128,6 +128,14 @@ final class BookmarksViewModel {
     }
 
     private func loadPendingChangesCount() async {
+        let count = await syncPendingBookmarkChangesUseCase.pendingCount()
+        guard count > pendingChangesCount, appSettings?.isNetworkConnected != false else {
+            pendingChangesCount = count
+            return
+        }
+        // Online, a change is usually sent within a moment. Waiting keeps the hint from
+        // flashing up and pushing the list down every time.
+        try? await Task.sleep(for: .seconds(1))
         pendingChangesCount = await syncPendingBookmarkChangesUseCase.pendingCount()
     }
 

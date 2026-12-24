@@ -71,8 +71,9 @@ final class AppViewModel {
         }
         notificationObservers.append(setupObserver)
 
-        // Keep the unread app-icon badge in sync when items leave the unread list.
-        for name in [Notification.Name.bookmarkArchived, .bookmarkDeleted] {
+        // Keep the unread app-icon badge in sync when items leave the unread list. The count
+        // comes from the server, so an archive has to be synced first.
+        for name in [Notification.Name.bookmarkArchiveStateSynced, .bookmarkDeleted] {
             let observer = NotificationCenter.default.addObserver(
                 forName: name,
                 object: nil,

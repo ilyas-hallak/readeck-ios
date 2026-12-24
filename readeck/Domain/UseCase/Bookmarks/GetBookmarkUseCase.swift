@@ -14,10 +14,12 @@ final class GetBookmarkUseCase: PGetBookmarkUseCase {
     }
 
     func execute(id: String) async throws -> BookmarkDetail {
+        // A change can finish syncing while the request runs, and the response may still be
+        // older than it, so what was pending before counts as well.
+        let pendingBefore = await pendingChangesRepository.pendingChanges()[id]
         let detail = try await repository.fetchBookmark(id: id)
-        guard let pendingChange = await pendingChangesRepository.pendingChanges()[id] else {
-            return detail
-        }
-        return pendingChange.applied(to: detail)
+        let pendingAfter = await pendingChangesRepository.pendingChanges()[id]
+
+        return [pendingBefore, pendingAfter].compactMap(\.self).reduce(detail) { $1.applied(to: $0) }
     }
 }

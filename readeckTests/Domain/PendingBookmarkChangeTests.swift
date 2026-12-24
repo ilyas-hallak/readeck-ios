@@ -95,31 +95,24 @@ struct PendingBookmarkChangeTests {
 
     // MARK: - Labels
 
-    @Test("Adding then removing the same label cancels out")
-    func addThenRemoveCancelsOut() {
-        var change = PendingBookmarkChange(bookmarkId: "bm1")
-        change = change.merging(.addLabels(["tech"]))
-        change = change.merging(.removeLabels(["tech"]))
+    @Test("The last label change wins, a removal is still sent after an add")
+    func removeAfterAddIsKept() {
+        let change = PendingBookmarkChange(bookmarkId: "bm1")
+            .merging(.addLabels(["tech"]))
+            .merging(.removeLabels(["tech"]))
 
         #expect(change.addedLabels.isEmpty)
-        #expect(change.removedLabels.isEmpty)
-        #expect(change.isNoop)
+        #expect(change.removedLabels == ["tech"])
     }
 
-    @Test("Removing then adding the same label cancels out")
-    func removeThenAddCancelsOut() {
-        var change = PendingBookmarkChange(bookmarkId: "bm1")
-        change = change.merging(.removeLabels(["tech"]))
-        change = change.merging(.addLabels(["tech"]))
+    @Test("The last label change wins, an add is still sent after a removal")
+    func addAfterRemoveIsKept() {
+        let change = PendingBookmarkChange(bookmarkId: "bm1")
+            .merging(.removeLabels(["tech"]))
+            .merging(.addLabels(["tech"]))
 
-        #expect(change.addedLabels.isEmpty)
+        #expect(change.addedLabels == ["tech"])
         #expect(change.removedLabels.isEmpty)
-    }
-
-    @Test("An archive alone is not a no-op")
-    func archiveIsNotNoop() {
-        let change = PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true))
-        #expect(!change.isNoop)
     }
 
     // MARK: - Overlay

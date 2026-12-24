@@ -13,6 +13,7 @@ extension Notification.Name {
     static let addBookmarkFromShare = Notification.Name("AddBookmarkFromShare")
     static let bookmarkDeleted = Notification.Name("BookmarkDeleted")
     static let bookmarkArchived = Notification.Name("BookmarkArchived")
+    static let bookmarkArchiveStateSynced = Notification.Name("BookmarkArchiveStateSynced")
     static let pendingBookmarkChangesDidChange = Notification.Name("PendingBookmarkChangesDidChange")
 
     // MARK: - User Preferences

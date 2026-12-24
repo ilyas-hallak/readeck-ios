@@ -187,6 +187,45 @@ struct PendingBookmarkChangesRepositoryTests {
         #expect(await sut.pendingCount() == 0)
     }
 
+    @Test("An error that says nothing about the change keeps the entry", arguments: [401, 403, 408, 429])
+    func syncTemporaryClientErrorKeepsEntry(statusCode: Int) async throws {
+        let coreDataManager = CoreDataManager.inMemory()
+        let bookmarksRepository = StubBookmarksRepository()
+        bookmarksRepository.updateBookmarkHandler = { _, _ in throw APIError.serverError(statusCode) }
+        let sut = PendingBookmarkChangesRepository(
+            coreDataManager: coreDataManager,
+            bookmarksRepository: bookmarksRepository,
+            networkMonitorRepository: MockNetworkMonitorRepository()
+        )
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(await sut.pendingCount() == 1)
+    }
+
+    @Test("A label removed while its add is being sent is removed on the server too")
+    func labelRemovedDuringSyncIsSent() async throws {
+        let coreDataManager = CoreDataManager.inMemory()
+        let bookmarksRepository = StubBookmarksRepository()
+        let sut = PendingBookmarkChangesRepository(
+            coreDataManager: coreDataManager,
+            bookmarksRepository: bookmarksRepository,
+            networkMonitorRepository: MockNetworkMonitorRepository()
+        )
+        bookmarksRepository.updateBookmarkHandler = { id, request in
+            guard request.addLabels == ["tech"] else { return }
+            try await sut.enqueue(.removeLabels(["tech"]), bookmarkId: id)
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.addLabels(["tech"])), in: coreDataManager.context)
+
+        await sut.sync()
+        await sut.sync()
+
+        #expect(bookmarksRepository.updateBookmarkCalls.last?.request.removeLabels == ["tech"])
+        #expect(await sut.pendingCount() == 0)
+    }
+
     @Test("A progress update fetches the server value first, and sends only when it is higher")
     func syncProgressFetchesServerValueFirst() async throws {
         let coreDataManager = CoreDataManager.inMemory()

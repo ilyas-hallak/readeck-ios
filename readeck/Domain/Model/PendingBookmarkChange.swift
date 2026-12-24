@@ -20,12 +20,6 @@ struct PendingBookmarkChange: Codable, Equatable, Sendable {
         self.bookmarkId = bookmarkId
     }
 
-    /// True once every change has cancelled itself out (e.g. a label added and then
-    /// removed again before syncing), so there is nothing left to send.
-    var isNoop: Bool {
-        readProgress == nil && isArchived == nil && isMarked == nil && addedLabels.isEmpty && removedLabels.isEmpty
-    }
-
     /// Folds a new change into this entry. The result always wins over what is stored,
     /// except for progress, which only grows unless a reset happened first.
     func merging(_ change: BookmarkChange) -> Self {
@@ -50,14 +44,14 @@ struct PendingBookmarkChange: Codable, Equatable, Sendable {
             result.isArchived = isArchived
         case .favorite(let isMarked):
             result.isMarked = isMarked
+        // The last change wins and is always sent. An opposite one must not cancel out,
+        // the earlier change may already be on its way to the server.
         case .addLabels(let labels):
-            for label in labels where result.removedLabels.remove(label) == nil {
-                result.addedLabels.insert(label)
-            }
+            result.removedLabels.subtract(labels)
+            result.addedLabels.formUnion(labels)
         case .removeLabels(let labels):
-            for label in labels where result.addedLabels.remove(label) == nil {
-                result.removedLabels.insert(label)
-            }
+            result.addedLabels.subtract(labels)
+            result.removedLabels.formUnion(labels)
         }
         return result
     }

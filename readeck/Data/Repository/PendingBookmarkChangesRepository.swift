@@ -58,19 +58,15 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
                 ?? PendingBookmarkChange(bookmarkId: bookmarkId)
             let merged = current.merging(change)
 
-            if merged.isNoop {
-                context.delete(entity)
-            } else {
-                entity.bookmarkId = bookmarkId
-                entity.payload = try JSONEncoder().encode(merged)
-                entity.updatedAt = Date()
-            }
+            entity.bookmarkId = bookmarkId
+            entity.payload = try JSONEncoder().encode(merged)
+            entity.updatedAt = Date()
 
             self.applyToCache(merged, in: context)
             try context.save()
         }
 
-        Self.postChangeNotification()
+        Self.post(.pendingBookmarkChangesDidChange)
         Task { await sync() }
     }
 
@@ -155,6 +151,9 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
                 await deleteIfUnchanged(bookmarkId: entry.bookmarkId, expectedUpdatedAt: entry.updatedAt)
             case .success:
                 await deleteIfUnchanged(bookmarkId: entry.bookmarkId, expectedUpdatedAt: entry.updatedAt)
+                if entry.change.isArchived != nil {
+                    Self.post(.bookmarkArchiveStateSynced)
+                }
             }
         }
     }
@@ -186,15 +185,18 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
         if error is URLError { return .connectivityFailure }
         if let apiError = error as? APIError {
             switch apiError {
-            case .serverError(let statusCode):
-                return statusCode >= 500 ? .keep : .discard
-            case .serverErrorWithMessage(let statusCode, _):
-                return statusCode >= 500 ? .keep : .discard
+            case .serverError(let statusCode), .serverErrorWithMessage(let statusCode, _):
+                return isPermanent(statusCode) ? .discard : .keep
             case .invalidURL, .invalidResponse, .endpointNotAvailable:
                 return .keep
             }
         }
         return .keep
+    }
+
+    /// Session, permission, timeout and rate limit errors say nothing about the change itself.
+    private func isPermanent(_ statusCode: Int) -> Bool {
+        (400..<500).contains(statusCode) && ![401, 403, 408, 429].contains(statusCode)
     }
 
     private func deleteIfUnchanged(bookmarkId: String, expectedUpdatedAt: Date) async {
@@ -209,15 +211,15 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
             context.delete(entity)
             try? context.save()
         }
-        Self.postChangeNotification()
+        Self.post(.pendingBookmarkChangesDidChange)
     }
 
     /// Observers (e.g. `BookmarksViewModel`) assume this notification arrives on the main
     /// thread, like every other UI-facing notification in the app; this type's own methods
     /// run on whatever thread or Task called them, so posting has to hop to main explicitly.
-    private static func postChangeNotification() {
+    private static func post(_ name: Notification.Name) {
         DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .pendingBookmarkChangesDidChange, object: nil)
+            NotificationCenter.default.post(name: name, object: nil)
         }
     }
 

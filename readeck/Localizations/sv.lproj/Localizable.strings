@@ -13,6 +13,7 @@
 "%lld articles in the queue" = "%lld artiklar i kön";
 "%lld bookmark%@ synced successfully" = "%1$lld bokmärke%2$@ synkroniserade framgångsrikt";
 "%lld bookmark%@ waiting for sync" = "%1$lld bokmärke%2$@ väntar på synkronisering";
+"1 change waiting to sync" = "1 ändring väntar på synkronisering";
 "%lld changes waiting to sync" = "%lld ändringar väntar på synkronisering";
 "%lld min" = "%lld min";
 "%lld." = "%lld.";

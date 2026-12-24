@@ -16,6 +16,7 @@ final class OfflineSettingsViewModel {
 
     private let settingsRepository: PSettingsRepository
     private let offlineCacheSyncUseCase: POfflineCacheSyncUseCase
+    private let networkMonitorUseCase: PNetworkMonitorUseCase
     private var cancellables = Set<AnyCancellable>()
 
     // MARK: - Published State
@@ -31,6 +32,7 @@ final class OfflineSettingsViewModel {
     init(_ factory: UseCaseFactory = DefaultUseCaseFactory.shared) {
         self.settingsRepository = factory.makeSettingsRepository()
         self.offlineCacheSyncUseCase = factory.makeOfflineCacheSyncUseCase()
+        self.networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
 
         setupBindings()
     }
@@ -52,6 +54,10 @@ final class OfflineSettingsViewModel {
     }
 
     // MARK: - Public Methods
+
+    func simulateOffline(_ isOffline: Bool) {
+        networkMonitorUseCase.setForcedOffline(isOffline)
+    }
 
     func loadSettings() async {
         do {
