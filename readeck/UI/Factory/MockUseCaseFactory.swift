@@ -457,6 +457,10 @@ final class MockNetworkMonitorRepository: PNetworkMonitorRepository {
         forcedOfflineSubject.eraseToAnyPublisher()
     }
 
+    var isServerUnreachable: AnyPublisher<Bool, Never> {
+        Just(false).eraseToAnyPublisher()
+    }
+
     func setForcedOffline(_ isForced: Bool) {
         forcedOfflineSubject.send(isForced)
     }

@@ -15,6 +15,7 @@ import Synchronization
 protocol PNetworkMonitorRepository: Sendable {
     var isConnected: AnyPublisher<Bool, Never> { get }
     var isForcedOffline: AnyPublisher<Bool, Never> { get }
+    var isServerUnreachable: AnyPublisher<Bool, Never> { get }
     func startMonitoring()
     func stopMonitoring()
     func reportConnectionFailure()
@@ -33,6 +34,7 @@ final class NetworkMonitorRepository: PNetworkMonitorRepository {
     // Written from the NWPathMonitor queue and from the main actor.
     private let connection = Mutex((hasPath: true, hasReal: true))
     private let forcedOfflineSubject = CurrentValueSubject<Bool, Never>(false)
+    private let serverUnreachableSubject = CurrentValueSubject<Bool, Never>(false)
 
     var isConnected: AnyPublisher<Bool, Never> {
         _isConnectedSubject.eraseToAnyPublisher()
@@ -41,6 +43,11 @@ final class NetworkMonitorRepository: PNetworkMonitorRepository {
     /// True while the user chose to work offline, e.g. on a network that connects but never answers.
     var isForcedOffline: AnyPublisher<Bool, Never> {
         forcedOfflineSubject.removeDuplicates().eraseToAnyPublisher()
+    }
+
+    /// True while the network is there but the server does not answer.
+    var isServerUnreachable: AnyPublisher<Bool, Never> {
+        serverUnreachableSubject.removeDuplicates().eraseToAnyPublisher()
     }
 
     // MARK: - Initialization
@@ -92,12 +99,14 @@ final class NetworkMonitorRepository: PNetworkMonitorRepository {
 
     func reportConnectionFailure() {
         connection.withLock { $0.hasReal = false }
+        serverUnreachableSubject.send(true)
         updateConnectionState()
         Logger.network.warning("⚠️ Real connection failure reported (VPN/unreachable server)")
     }
 
     func reportConnectionSuccess() {
         connection.withLock { $0.hasReal = true }
+        serverUnreachableSubject.send(false)
         updateConnectionState()
         Logger.network.info("✅ Real connection success reported")
     }
