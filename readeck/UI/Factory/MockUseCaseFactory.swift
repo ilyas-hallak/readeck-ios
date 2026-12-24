@@ -254,7 +254,17 @@ final class MockSyncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUs
         pendingCountValue
     }
 
-    func sync() async {}
+    private let syncCalls = Mutex(0)
+    var syncCallCount: Int { syncCalls.withLock { $0 } }
+    private let changes = Mutex<[String: PendingBookmarkChange]>([:])
+    var pendingChangesValue: [String: PendingBookmarkChange] {
+        get { changes.withLock { $0 } }
+        set { changes.withLock { $0 = newValue } }
+    }
+
+    func sync() async { syncCalls.withLock { $0 += 1 } }
+
+    func pendingChanges() async -> [String: PendingBookmarkChange] { pendingChangesValue }
 }
 
 final class MockSaveSettingsUseCase: PSaveSettingsUseCase {

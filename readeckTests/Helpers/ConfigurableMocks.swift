@@ -73,24 +73,6 @@ class ConfigurableUpdateBookmarkUseCase: PUpdateBookmarkUseCase, @unchecked Send
     func removeLabels(bookmarkId: String, labels: [String]) async throws { try result.get() }
 }
 
-final class StubPendingBookmarkChangesRepository: PPendingBookmarkChangesRepository, @unchecked Sendable {
-    var changes: [String: PendingBookmarkChange] = [:]
-    private(set) var enqueuedChanges: [(change: BookmarkChange, bookmarkId: String)] = []
-    private(set) var syncCallCount = 0
-
-    func enqueue(_ change: BookmarkChange, bookmarkId: String) async throws {
-        enqueuedChanges.append((change, bookmarkId))
-        let current = changes[bookmarkId] ?? PendingBookmarkChange(bookmarkId: bookmarkId)
-        changes[bookmarkId] = current.merging(change)
-    }
-
-    func pendingChanges() async -> [String: PendingBookmarkChange] { changes }
-
-    func pendingCount() async -> Int { changes.count }
-
-    func sync() async { syncCallCount += 1 }
-}
-
 class ConfigurableDeleteBookmarkUseCase: PDeleteBookmarkUseCase, @unchecked Sendable {
     var result: Result<Void, Error> = .success(())
     var deleteCalled = false

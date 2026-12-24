@@ -121,10 +121,18 @@ final class BookmarksViewModel {
             .publisher(for: .pendingBookmarkChangesDidChange)
             .sink { [weak self] _ in
                 Task { @MainActor in
+                    await self?.showPendingChanges()
                     await self?.loadPendingChangesCount()
                 }
             }
             .store(in: &cancellables)
+    }
+
+    /// Offline or with a dead server the list can't be reloaded, so changes go onto the loaded rows.
+    private func showPendingChanges() async {
+        let pendingChanges = await syncPendingBookmarkChangesUseCase.pendingChanges()
+        guard !pendingChanges.isEmpty, let bookmarks else { return }
+        self.bookmarks = bookmarks.applying(pendingChanges).filtered(by: currentState)
     }
 
     private func loadPendingChangesCount() async {
@@ -360,6 +368,7 @@ final class BookmarksViewModel {
                 isArchived: !bookmark.isArchived
             )
 
+            await showPendingChanges()
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
             logger.error("❌ Failed to change archive status: \(error.localizedDescription)")
@@ -377,6 +386,7 @@ final class BookmarksViewModel {
                 isMarked: !bookmark.isMarked
             )
 
+            await showPendingChanges()
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
             logger.error("❌ Failed to change favorite status: \(error.localizedDescription)")
@@ -408,6 +418,7 @@ final class BookmarksViewModel {
         do {
             try await updateBookmarkUseCase.resetReadProgress(bookmarkId: bookmark.id)
 
+            await showPendingChanges()
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
             logger.error("❌ Failed to reset read progress: \(error.localizedDescription)")

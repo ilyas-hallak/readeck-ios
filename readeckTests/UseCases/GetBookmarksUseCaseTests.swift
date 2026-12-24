@@ -23,7 +23,9 @@ struct GetBookmarksUseCaseTests {
         func createBookmark(createRequest: CreateBookmarkRequest) async throws -> String { fatalError("unused") }
         func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws {}
         func deleteBookmark(id: String) async throws {}
-        func searchBookmarks(search: String) async throws -> BookmarksPage { fatalError("unused") }
+        func searchBookmarks(search: String) async throws -> BookmarksPage {
+            BookmarksPage(bookmarks: bookmarks, currentPage: 1, totalCount: bookmarks.count, totalPages: 1, links: nil)
+        }
         func createShareLink(id: String) async throws -> URL { fatalError("unused") }
         func shareByEmail(id: String, email: String, format: EmailShareFormat) async throws {}
     }
@@ -136,5 +138,27 @@ struct GetBookmarksUseCaseTests {
         let page = try await sut.execute(state: .unread)
 
         #expect(page.bookmarks.first { $0.id == "plain" }?.isMarked == true)
+    }
+
+    @Test("Search results show waiting changes too")
+    func searchAppliesPendingChanges() async throws {
+        let pending = StubPendingBookmarkChangesRepository()
+        pending.changes["plain"] = PendingBookmarkChange(bookmarkId: "plain").merging(.archive(true))
+        let (_, repository) = makeSUT()
+        let sut = SearchBookmarksUseCase(repository: repository, pendingChangesRepository: pending)
+
+        let page = try await sut.execute(search: "title")
+
+        #expect(page.bookmarks.first { $0.id == "plain" }?.isArchived == true)
+    }
+
+    @Test("Fetched bookmarks refresh the cache with archived ones included")
+    func fetchRefreshesCache() async throws {
+        let pending = StubPendingBookmarkChangesRepository()
+        let (sut, _) = makeSUT(pendingChangesRepository: pending)
+
+        _ = try await sut.execute(state: .unread)
+
+        #expect(pending.cacheRefreshes.map { $0.map(\.id) } == [["plain", "favorite", "archived", "archivedFavorite"]])
     }
 }

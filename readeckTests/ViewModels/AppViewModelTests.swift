@@ -106,6 +106,18 @@ struct AppViewModelTests {
         #expect(vm.hasFinishedSetup == true)
     }
 
+    @Test("Signing in again sends the changes that waited")
+    func setupFinishedSyncsPendingChanges() async {
+        let factory = TestUseCaseFactory()
+        let vm = AppViewModel(factory: factory)
+
+        NotificationCenter.default.post(name: .setupStatusChanged, object: nil)
+
+        await waitUntil { factory.mockSyncPendingBookmarkChanges.syncCallCount >= 1 }
+        #expect(factory.mockSyncPendingBookmarkChanges.syncCallCount >= 1)
+        withExtendedLifetime(vm) {}
+    }
+
     // MARK: - Unread Badge
 
     @Test("A synced archive or a deleted bookmark refreshes the unread badge")

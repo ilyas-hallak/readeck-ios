@@ -95,9 +95,9 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
             // Overlay pending offline changes so an article archived (or still unread
             // after a reset) offline is cached (or skipped) according to its local state.
             let pendingChanges = await pendingChangesRepository.pendingChanges()
-            let bookmarks = page.bookmarks
-                .map { pendingChanges[$0.id]?.applied(to: $0) ?? $0 }
-                .filter { !$0.isArchived }
+            let current = page.applying(pendingChanges)
+            await pendingChangesRepository.refreshCache(with: current.bookmarks)
+            let bookmarks = current.filtered(by: .unread).bookmarks
             Logger.sync.info("📚 Fetched \(bookmarks.count) unread bookmarks")
 
             var successCount = 0

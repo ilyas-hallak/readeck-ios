@@ -75,7 +75,8 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     private let networkMonitorRepository: PNetworkMonitorRepository = NetworkMonitorRepository()
     private lazy var pendingBookmarkChangesRepository: PPendingBookmarkChangesRepository = PendingBookmarkChangesRepository(
         bookmarksRepository: bookmarksRepository,
-        networkMonitorRepository: networkMonitorRepository
+        networkMonitorRepository: networkMonitorRepository,
+        accountProvider: KeychainAccountProvider()
     )
     private lazy var summarizationRepository: PSummarizationRepository = SummarizationRepository()
     private let appBadgeService: PAppBadgeService = AppBadgeService()
@@ -125,7 +126,7 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeSearchBookmarksUseCase() -> PSearchBookmarksUseCase {
-        SearchBookmarksUseCase(repository: bookmarksRepository)
+        SearchBookmarksUseCase(repository: bookmarksRepository, pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeSaveServerSettingsUseCase() -> PSaveServerSettingsUseCase {

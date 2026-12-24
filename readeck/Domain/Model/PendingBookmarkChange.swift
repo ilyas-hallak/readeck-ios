@@ -118,4 +118,25 @@ struct PendingBookmarkChange: Codable, Equatable, Sendable {
         return result
     }
 }
+
+extension BookmarksPage {
+    func applying(_ pendingChanges: [String: PendingBookmarkChange]) -> Self {
+        var result = self
+        result.bookmarks = bookmarks.map { pendingChanges[$0.id]?.applied(to: $0) ?? $0 }
+        return result
+    }
+
+    func filtered(by state: BookmarkState) -> Self {
+        var result = self
+        result.bookmarks = bookmarks.filter { bookmark in
+            switch state {
+            case .all: true
+            case .unread: !bookmark.isArchived
+            case .favorite: bookmark.isMarked
+            case .archived: bookmark.isArchived
+            }
+        }
+        return result
+    }
+}
 // swiftlint:enable discouraged_optional_boolean

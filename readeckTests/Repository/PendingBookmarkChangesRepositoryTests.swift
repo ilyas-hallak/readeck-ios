@@ -7,45 +7,17 @@ import CoreData
 @Suite("PendingBookmarkChangesRepository")
 struct PendingBookmarkChangesRepositoryTests {
 
-    // MARK: - Fakes
-
-    private final class StubBookmarksRepository: PBookmarksRepository, @unchecked Sendable {
-        var fetchBookmarkHandler: ((String) async throws -> BookmarkDetail)?
-        var updateBookmarkHandler: ((String, BookmarkUpdateRequest) async throws -> Void)?
-        private(set) var updateBookmarkCalls: [(id: String, request: BookmarkUpdateRequest)] = []
-
-        // swiftlint:disable:next discouraged_optional_collection
-        func fetchBookmarks(state: BookmarkState?, limit: Int?, offset: Int?, search: String?, type: [BookmarkType]?, tag: String?, sort: String?) async throws -> BookmarksPage {
-            fatalError("unused")
-        }
-
-        func fetchBookmark(id: String) async throws -> BookmarkDetail {
-            guard let fetchBookmarkHandler else { fatalError("fetchBookmark not stubbed") }
-            return try await fetchBookmarkHandler(id)
-        }
-
-        func fetchBookmarkArticle(id: String) async throws -> String { fatalError("unused") }
-        func createBookmark(createRequest: CreateBookmarkRequest) async throws -> String { fatalError("unused") }
-
-        func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws {
-            updateBookmarkCalls.append((id, updateRequest))
-            try await updateBookmarkHandler?(id, updateRequest)
-        }
-
-        func deleteBookmark(id: String) async throws { fatalError("unused") }
-        func searchBookmarks(search: String) async throws -> BookmarksPage { fatalError("unused") }
-        func createShareLink(id: String) async throws -> URL { fatalError("unused") }
-        func shareByEmail(id: String, email: String, format: EmailShareFormat) async throws {}
-    }
+    private let account = "me@https://a.example"
 
     private func makeSUT(
-        bookmarksRepository: StubBookmarksRepository = StubBookmarksRepository(),
+        bookmarksRepository: StubSyncServer = StubSyncServer(),
         networkMonitor: MockNetworkMonitorRepository = MockNetworkMonitorRepository()
     ) -> PendingBookmarkChangesRepository {
         PendingBookmarkChangesRepository(
             coreDataManager: .inMemory(),
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: networkMonitor
+            networkMonitorRepository: networkMonitor,
+            accountProvider: StubAccountProvider(account)
         )
     }
 
@@ -74,8 +46,9 @@ struct PendingBookmarkChangesRepositoryTests {
         let coreDataManager = CoreDataManager.inMemory()
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
-            bookmarksRepository: StubBookmarksRepository(),
-            networkMonitorRepository: networkMonitor
+            bookmarksRepository: StubSyncServer(),
+            networkMonitorRepository: networkMonitor,
+            accountProvider: StubAccountProvider(account)
         )
         let context = coreDataManager.context
         try await context.perform {
@@ -95,7 +68,7 @@ struct PendingBookmarkChangesRepositoryTests {
 
     @Test("Offline, enqueue never reaches the server")
     func enqueueOfflineDoesNotCallServer() async throws {
-        let bookmarksRepository = StubBookmarksRepository()
+        let bookmarksRepository = StubSyncServer()
         let networkMonitor = MockNetworkMonitorRepository()
         networkMonitor.setForcedOffline(true)
         let sut = makeSUT(bookmarksRepository: bookmarksRepository, networkMonitor: networkMonitor)
@@ -103,15 +76,20 @@ struct PendingBookmarkChangesRepositoryTests {
         try await sut.enqueue(.archive(true), bookmarkId: "bm1")
         await sut.sync()
 
-        #expect(bookmarksRepository.updateBookmarkCalls.isEmpty)
+        #expect(bookmarksRepository.updateCalls.isEmpty)
         #expect(await sut.pendingCount() == 1)
     }
 
     // MARK: - Sync outcomes
 
     private func seed(_ change: PendingBookmarkChange, in context: NSManagedObjectContext) throws {
+        try seed(change, account: account, in: context)
+    }
+
+    private func seed(_ change: PendingBookmarkChange, account: String?, in context: NSManagedObjectContext) throws {
         try context.performAndWait {
             let entity = PendingBookmarkChangeEntity(context: context)
+            entity.account = account
             entity.bookmarkId = change.bookmarkId
             entity.payload = try JSONEncoder().encode(change)
             entity.updatedAt = Date()
@@ -122,29 +100,31 @@ struct PendingBookmarkChangesRepositoryTests {
     @Test("A successful sync removes the entry")
     func syncSuccessRemovesEntry() async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
+        let bookmarksRepository = StubSyncServer()
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
         try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
 
         await sut.sync()
 
         #expect(await sut.pendingCount() == 0)
-        #expect(bookmarksRepository.updateBookmarkCalls.contains { $0.id == "bm1" })
+        #expect(bookmarksRepository.updateCalls.contains { $0.id == "bm1" })
     }
 
     @Test("A connection failure stops the run and keeps the entry")
     func syncConnectivityFailureKeepsEntry() async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
-        bookmarksRepository.updateBookmarkHandler = { _, _ in throw URLError(.notConnectedToInternet) }
+        let bookmarksRepository = StubSyncServer()
+        bookmarksRepository.onUpdate = { _, _ in throw URLError(.notConnectedToInternet) }
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
         try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
 
@@ -156,12 +136,13 @@ struct PendingBookmarkChangesRepositoryTests {
     @Test("A 5xx server error keeps the entry for a later retry")
     func syncServerErrorKeepsEntry() async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
-        bookmarksRepository.updateBookmarkHandler = { _, _ in throw APIError.serverError(503) }
+        let bookmarksRepository = StubSyncServer()
+        bookmarksRepository.onUpdate = { _, _ in throw APIError.serverError(503) }
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
         try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
 
@@ -173,12 +154,13 @@ struct PendingBookmarkChangesRepositoryTests {
     @Test("A 404 discards the entry instead of retrying forever")
     func syncNotFoundDiscardsEntry() async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
-        bookmarksRepository.updateBookmarkHandler = { _, _ in throw APIError.serverError(404) }
+        let bookmarksRepository = StubSyncServer()
+        bookmarksRepository.onUpdate = { _, _ in throw APIError.serverError(404) }
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
         try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
 
@@ -190,12 +172,13 @@ struct PendingBookmarkChangesRepositoryTests {
     @Test("An error that says nothing about the change keeps the entry", arguments: [401, 403, 408, 429])
     func syncTemporaryClientErrorKeepsEntry(statusCode: Int) async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
-        bookmarksRepository.updateBookmarkHandler = { _, _ in throw APIError.serverError(statusCode) }
+        let bookmarksRepository = StubSyncServer()
+        bookmarksRepository.onUpdate = { _, _ in throw APIError.serverError(statusCode) }
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
         try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
 
@@ -207,13 +190,14 @@ struct PendingBookmarkChangesRepositoryTests {
     @Test("A label removed while its add is being sent is removed on the server too")
     func labelRemovedDuringSyncIsSent() async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
+        let bookmarksRepository = StubSyncServer()
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
-        bookmarksRepository.updateBookmarkHandler = { id, request in
+        bookmarksRepository.onUpdate = { id, request in
             guard request.addLabels == ["tech"] else { return }
             try await sut.enqueue(.removeLabels(["tech"]), bookmarkId: id)
         }
@@ -222,29 +206,226 @@ struct PendingBookmarkChangesRepositoryTests {
         await sut.sync()
         await sut.sync()
 
-        #expect(bookmarksRepository.updateBookmarkCalls.last?.request.removeLabels == ["tech"])
+        #expect(bookmarksRepository.updateCalls.last?.request.removeLabels == ["tech"])
         #expect(await sut.pendingCount() == 0)
     }
 
     @Test("A progress update fetches the server value first, and sends only when it is higher")
     func syncProgressFetchesServerValueFirst() async throws {
         let coreDataManager = CoreDataManager.inMemory()
-        let bookmarksRepository = StubBookmarksRepository()
-        bookmarksRepository.fetchBookmarkHandler = { _ in
+        let bookmarksRepository = StubSyncServer()
+        bookmarksRepository.onFetchBookmark = { _ in
             BookmarkDetail(id: "bm1", title: "", url: "", description: "", siteName: "", authors: [], created: "", updated: "", wordCount: 0, readingTime: 0, hasArticle: true, loaded: true, isMarked: false, isArchived: false, labels: [], thumbnailUrl: "", imageUrl: "", lang: "en", readProgress: 90)
         }
         let sut = PendingBookmarkChangesRepository(
             coreDataManager: coreDataManager,
             bookmarksRepository: bookmarksRepository,
-            networkMonitorRepository: MockNetworkMonitorRepository()
+            networkMonitorRepository: MockNetworkMonitorRepository(),
+            accountProvider: StubAccountProvider(account)
         )
         try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.progress(30, anchor: "a")), in: coreDataManager.context)
 
         await sut.sync()
 
         // The server was already further along, so nothing needed to be sent, and the entry is done.
-        #expect(bookmarksRepository.updateBookmarkCalls.isEmpty)
+        #expect(bookmarksRepository.updateCalls.isEmpty)
         #expect(await sut.pendingCount() == 0)
+    }
+
+    // MARK: - Unavailable server
+
+    @Test("A 404 while Readeck itself does not answer keeps the whole queue")
+    func notFoundFromProxyKeepsQueue() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT()
+        server.onUpdate = { _, _ in throw APIError.serverError(404) }
+        server.onFetchBookmarks = { throw APIError.serverError(404) }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+        try seed(PendingBookmarkChange(bookmarkId: "bm2").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(await sut.pendingCount() == 2)
+        #expect(server.updateCalls.count == 1)
+    }
+
+    @Test("A 404 from a proxy just before Readeck is back does not lose the change")
+    func notFoundOnlyOnceIsSentAgain() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT()
+        server.onUpdate = { [unowned server] _, _ in
+            if server.updateCalls.count == 1 { throw APIError.serverError(404) }
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(server.updateCalls.count == 2)
+        #expect(await sut.pendingCount() == 0)
+    }
+
+    @Test("An expired session or a dead gateway stops the pass", arguments: [401, 502, 503, 504])
+    func stopsPass(statusCode: Int) async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT()
+        server.onUpdate = { _, _ in throw APIError.serverError(statusCode) }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+        try seed(PendingBookmarkChange(bookmarkId: "bm2").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(server.updateCalls.count == 1)
+        #expect(await sut.pendingCount() == 2)
+    }
+
+    @Test("When only the server comes back, the queue is sent without any other trigger")
+    func retriesOnceServerIsBack() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT(retryInterval: .milliseconds(20))
+        server.onUpdate = { [unowned server] _, _ in
+            if server.updateCalls.count < 3 { throw URLError(.cannotConnectToHost) }
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+        for _ in 0..<200 where await sut.pendingCount() > 0 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+
+        #expect(await sut.pendingCount() == 0)
+        #expect(server.updateCalls.count == 3)
+    }
+
+    // MARK: - Accounts
+
+    @Test("Changes stay with their account through a sign-out and a different login")
+    func changesStayWithTheirAccount() async throws {
+        let accounts = StubAccountProvider("me@https://a.example")
+        let (sut, server, coreDataManager) = makeSyncSUT(accountProvider: accounts)
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.addLabels(["private"])), in: coreDataManager.context)
+
+        for other in [nil, "me@https://b.example", "you@https://a.example"] {
+            accounts.account = other
+            await sut.sync()
+            #expect(server.updateCalls.isEmpty)
+            #expect(await sut.pendingCount() == 0)
+            #expect(await sut.pendingChanges().isEmpty)
+        }
+
+        accounts.account = "me@https://a.example"
+        #expect(await sut.pendingCount() == 1)
+        await sut.sync()
+        #expect(server.updateCalls.map(\.request.addLabels) == [["private"]])
+    }
+
+    @Test("Two accounts can change the same bookmark id without touching each other's entry")
+    func sameBookmarkInTwoAccounts() async throws {
+        let accounts = StubAccountProvider("me@https://a.example")
+        let networkMonitor = MockNetworkMonitorRepository()
+        networkMonitor.setForcedOffline(true)
+        let (sut, _, _) = makeSyncSUT(accountProvider: accounts, networkMonitor: networkMonitor)
+
+        try await sut.enqueue(.archive(true), bookmarkId: "bm1")
+        accounts.account = "me@https://b.example"
+        try await sut.enqueue(.favorite(true), bookmarkId: "bm1")
+
+        #expect(await sut.pendingChanges()["bm1"]?.isArchived == nil)
+        accounts.account = "me@https://a.example"
+        #expect(await sut.pendingChanges()["bm1"]?.isArchived == true)
+        #expect(await sut.pendingChanges()["bm1"]?.isMarked == nil)
+    }
+
+    @Test("An entry without an account is not sent when this account does not have the bookmark")
+    func unboundEntryOfAnotherAccountStays() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT()
+        server.onFetchBookmark = { _ in throw APIError.serverError(404) }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.addLabels(["private"])), account: nil, in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(server.updateCalls.isEmpty)
+        #expect(await sut.pendingCount() == 0)
+        let context = coreDataManager.context
+        let stored = try await context.perform { try context.count(for: PendingBookmarkChangeEntity.fetchRequest()) }
+        #expect(stored == 1)
+    }
+
+    @Test("A new change to the same bookmark takes over the entry without an account")
+    func enqueueMergesIntoUnboundEntry() async throws {
+        let networkMonitor = MockNetworkMonitorRepository()
+        networkMonitor.setForcedOffline(true)
+        let (sut, _, coreDataManager) = makeSyncSUT(networkMonitor: networkMonitor)
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), account: nil, in: coreDataManager.context)
+
+        try await sut.enqueue(.favorite(true), bookmarkId: "bm1")
+
+        #expect(await sut.pendingCount() == 1)
+        #expect(await sut.pendingChanges()["bm1"]?.isArchived == true)
+        #expect(await sut.pendingChanges()["bm1"]?.isMarked == true)
+    }
+
+    // MARK: - Cache
+
+    @Test("Labels changed offline are kept in the cached bookmark")
+    func enqueueStoresLabelsInCache() async throws {
+        let networkMonitor = MockNetworkMonitorRepository()
+        networkMonitor.setForcedOffline(true)
+        let (sut, _, coreDataManager) = makeSyncSUT(networkMonitor: networkMonitor)
+        try await insertCached(id: "bm1", isArchived: false, in: coreDataManager)
+
+        try await sut.enqueue(.addLabels(["tech, news"]), bookmarkId: "bm1")
+
+        #expect(try await cachedBookmark("bm1", in: coreDataManager).labels == ["tech, news"])
+    }
+
+    @Test("Fetched bookmarks update the cache, waiting changes still win")
+    func refreshCacheUpdatesMetadata() async throws {
+        let networkMonitor = MockNetworkMonitorRepository()
+        networkMonitor.setForcedOffline(true)
+        let (sut, _, coreDataManager) = makeSyncSUT(networkMonitor: networkMonitor)
+        try await insertCached(id: "bm1", isArchived: true, in: coreDataManager)
+        try await insertCached(id: "bm2", isArchived: false, in: coreDataManager)
+        try await sut.enqueue(.archive(true), bookmarkId: "bm2")
+        var fetched = try await [cachedBookmark("bm1", in: coreDataManager), cachedBookmark("bm2", in: coreDataManager)]
+        fetched[0].isArchived = false
+        fetched[0].labels = ["web"]
+        fetched[1].isArchived = false
+
+        await sut.refreshCache(with: fetched)
+
+        #expect(try await cachedBookmark("bm1", in: coreDataManager).isArchived == false)
+        #expect(try await cachedBookmark("bm1", in: coreDataManager).labels == ["web"])
+        #expect(try await cachedBookmark("bm2", in: coreDataManager).isArchived == true)
+    }
+
+    private func insertCached(id: String, isArchived: Bool, in coreDataManager: CoreDataManager) async throws {
+        let context = coreDataManager.context
+        try await context.perform {
+            TestCachedBookmark.insert(id: id, isArchived: isArchived, into: context)
+            try context.save()
+        }
+    }
+
+    private func cachedBookmark(_ id: String, in coreDataManager: CoreDataManager) async throws -> Bookmark {
+        let context = coreDataManager.context
+        return try await context.perform {
+            let request: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
+            request.predicate = NSPredicate(format: "id == %@", id)
+            return try #require(context.fetch(request).first?.toDomain())
+        }
+    }
+
+    private func makeSyncSUT(
+        accountProvider: StubAccountProvider? = nil,
+        networkMonitor: MockNetworkMonitorRepository = MockNetworkMonitorRepository(),
+        retryInterval: Duration = .seconds(60)
+    ) -> (PendingBookmarkChangesRepository, StubSyncServer, CoreDataManager) {
+        let coreDataManager = CoreDataManager.inMemory()
+        let server = StubSyncServer()
+        let sut = PendingBookmarkChangesRepository(
+            coreDataManager: coreDataManager,
+            bookmarksRepository: server,
+            networkMonitorRepository: networkMonitor,
+            accountProvider: accountProvider ?? StubAccountProvider(account),
+            retryInterval: retryInterval
+        )
+        return (sut, server, coreDataManager)
     }
 }
 

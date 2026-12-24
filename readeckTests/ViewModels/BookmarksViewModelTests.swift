@@ -96,6 +96,38 @@ struct BookmarksViewModelTests {
         #expect(factory.mockUpdateBookmark.toggleArchiveCalled == true)
     }
 
+    @Test("Archiving takes the row out of Unread even when the list can't be reloaded")
+    func toggleArchiveWithDeadServerRemovesRow() async {
+        let (vm, factory) = createSUT()
+        let page = BookmarksPage(bookmarks: [bookmark(id: "1"), bookmark(id: "2")], currentPage: 1, totalCount: 2, totalPages: 1, links: nil)
+        factory.mockGetBookmarks.result = .success(page)
+        await vm.loadBookmarks(state: .unread)
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "1": PendingBookmarkChange(bookmarkId: "1").merging(.archive(true))
+        ]
+
+        await vm.toggleArchive(bookmark: bookmark(id: "1"))
+
+        #expect(vm.bookmarks?.bookmarks.map(\.id) == ["2"])
+    }
+
+    @Test("In All the row shows the new state, so the next swipe can undo it")
+    func toggleArchiveWithDeadServerUpdatesRowInAll() async {
+        let (vm, factory) = createSUT()
+        let page = BookmarksPage(bookmarks: [bookmark(id: "1")], currentPage: 1, totalCount: 1, totalPages: 1, links: nil)
+        factory.mockGetBookmarks.result = .success(page)
+        await vm.loadBookmarks(state: .all)
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "1": PendingBookmarkChange(bookmarkId: "1").merging(.archive(true))
+        ]
+
+        await vm.toggleArchive(bookmark: bookmark(id: "1"))
+
+        #expect(vm.bookmarks?.bookmarks.first?.isArchived == true)
+    }
+
     @Test("Archiving preserves the active type filter (regression: Codeberg #39)")
     func toggleArchivePreservesTypeFilter() async {
         let (vm, factory) = createSUT()

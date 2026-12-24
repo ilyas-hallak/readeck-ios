@@ -120,7 +120,7 @@ extension BookmarkEntity {
             isArchived: self.isArchived,
             isDeleted: self.hasDeleted,
             isMarked: self.isMarked,
-            labels: [],
+            labels: self.labels?.components(separatedBy: "\n") ?? [],
             lang: self.lang,
             loaded: self.loaded,
             readProgress: Int(self.readProgress),
@@ -199,6 +199,7 @@ private extension BookmarkEntity {
         self.wordCount = Int64(bookmark.wordCount ?? 0)
         self.isArchived = bookmark.isArchived
         self.isMarked = bookmark.isMarked
+        self.labels = bookmark.labels.isEmpty ? nil : bookmark.labels.joined(separator: "\n")
         self.hasArticle = bookmark.hasArticle
         self.loaded = bookmark.loaded
         self.hasDeleted = bookmark.isDeleted

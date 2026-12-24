@@ -378,6 +378,21 @@ struct BookmarkDetailViewModelTests {
         #expect(vm.isLoadingArticle == false)
     }
 
+    @Test("Labels changed offline show up after closing the label sheet")
+    func refreshOfflineShowsPendingLabels() async {
+        let (vm, factory) = createSUT()
+        await vm.loadBookmarkDetail(id: "123")
+        factory.mockGetBookmark.result = .failure(TestError.networkError)
+        factory.mockGetBookmarkArticle.result = .failure(TestError.networkError)
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "123": PendingBookmarkChange(bookmarkId: "123").merging(.addLabels(["tech"]))
+        ]
+
+        await vm.refreshBookmarkDetail(id: "123")
+
+        #expect(vm.bookmarkDetail.labels == ["tech"])
+    }
+
     private func makeDetail(title: String) -> BookmarkDetail {
         BookmarkDetail(
             id: "123", title: title, url: "https://example.com", description: "", siteName: "Example",

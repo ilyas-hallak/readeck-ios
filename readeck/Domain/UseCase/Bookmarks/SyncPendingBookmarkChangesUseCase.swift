@@ -3,6 +3,7 @@ import Foundation
 protocol PSyncPendingBookmarkChangesUseCase: Sendable {
     func pendingCount() async -> Int
     func sync() async
+    func pendingChanges() async -> [String: PendingBookmarkChange]
 }
 
 final class SyncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase {
@@ -18,5 +19,9 @@ final class SyncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCas
 
     func sync() async {
         await repository.sync()
+    }
+
+    func pendingChanges() async -> [String: PendingBookmarkChange] {
+        await repository.pendingChanges()
     }
 }

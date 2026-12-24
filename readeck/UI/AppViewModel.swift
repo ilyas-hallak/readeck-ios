@@ -66,7 +66,7 @@ final class AppViewModel {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.loadSetupStatus()
+                await self?.handleSetupStatusChange()
             }
         }
         notificationObservers.append(setupObserver)
@@ -158,6 +158,13 @@ final class AppViewModel {
                 appSettings.isNetworkConnected = isConnected
             }
             .store(in: &cancellables)
+    }
+
+    private func handleSetupStatusChange() async {
+        loadSetupStatus()
+        // Changes from before a sign-out can go out again now.
+        guard hasFinishedSetup else { return }
+        await syncPendingBookmarkChangesUseCase.sync()
     }
 
     private func loadSetupStatus() {

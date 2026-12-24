@@ -70,4 +70,17 @@ struct ShareAPITests {
             )
         }
     }
+
+    @Test("updateBookmark does not take a proxy's HTML page for success")
+    func updateRejectsHTMLPage() async {
+        let (api, _) = makeAPI(.http(status: 200, data: Data("<html></html>".utf8), headers: ["Content-Type": "text/html"]))
+        let request = UpdateBookmarkRequestDto(
+            addLabels: nil, isArchived: true, isDeleted: nil, isMarked: nil, labels: nil,
+            readAnchor: nil, readProgress: nil, removeLabels: nil, title: nil
+        )
+
+        await #expect(throws: APIError.invalidResponse) {
+            try await api.updateBookmark(id: "abc", updateRequest: request)
+        }
+    }
 }

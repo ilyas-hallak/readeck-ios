@@ -4,10 +4,13 @@ import CoreData
 import Synchronization
 
 /// Queues bookmark changes made while offline (or while the server is unreachable)
-/// and pushes them out once a connection is available again.
+/// and pushes them out once a connection is available again. Entries belong to the account
+/// they were made with, other accounts neither see nor send them.
 final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository {
     private let coreDataManager: CoreDataManager
     private let bookmarksRepository: PBookmarksRepository
+    private let accountProvider: PCurrentAccountProvider
+    private let retryInterval: Duration
     private let logger = Logger.sync
 
     private let canSyncNow = Mutex(false)
@@ -15,16 +18,21 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
     // callers (enqueue, connectivity coming back, app resume) never skip or race each other,
     // and each caller's `await` only resolves once a pass started at-or-after its call is done.
     private let latestSync = Mutex<Task<Void, Never>?>(nil)
+    private let isRetryScheduled = Mutex(false)
     // Set once in init and only released with self.
     nonisolated(unsafe) private var subscription: AnyCancellable?
 
     init(
         coreDataManager: CoreDataManager = .shared,
         bookmarksRepository: PBookmarksRepository,
-        networkMonitorRepository: PNetworkMonitorRepository
+        networkMonitorRepository: PNetworkMonitorRepository,
+        accountProvider: PCurrentAccountProvider,
+        retryInterval: Duration = .seconds(60)
     ) {
         self.coreDataManager = coreDataManager
         self.bookmarksRepository = bookmarksRepository
+        self.accountProvider = accountProvider
+        self.retryInterval = retryInterval
 
         subscription = Publishers.CombineLatest(
             networkMonitorRepository.isConnected,
@@ -48,16 +56,17 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
     // MARK: - Enqueue
 
     func enqueue(_ change: BookmarkChange, bookmarkId: String) async throws {
+        let account = accountProvider.currentAccount()
         let context = coreDataManager.context
         try await context.perform { [weak self] in
             guard let self else { return }
 
-            let entity = try self.findOrCreateEntity(for: bookmarkId, in: context)
-            let current = entity.payload
-                .flatMap { try? JSONDecoder().decode(PendingBookmarkChange.self, from: $0) }
-                ?? PendingBookmarkChange(bookmarkId: bookmarkId)
+            let entity = try self.findEntity(bookmarkId: bookmarkId, account: account, in: context)
+                ?? PendingBookmarkChangeEntity(context: context)
+            let current = entity.change ?? PendingBookmarkChange(bookmarkId: bookmarkId)
             let merged = current.merging(change)
 
+            entity.account = account
             entity.bookmarkId = bookmarkId
             entity.payload = try JSONEncoder().encode(merged)
             entity.updatedAt = Date()
@@ -73,24 +82,40 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
     // MARK: - Reading the queue
 
     func pendingChanges() async -> [String: PendingBookmarkChange] {
+        guard let account = accountProvider.currentAccount() else { return [:] }
         let context = coreDataManager.context
-        return await context.perform {
-            let entities = (try? context.fetch(PendingBookmarkChangeEntity.fetchRequest())) ?? []
-            var result: [String: PendingBookmarkChange] = [:]
-            for entity in entities {
-                guard let bookmarkId = entity.bookmarkId,
-                      let payload = entity.payload,
-                      let change = try? JSONDecoder().decode(PendingBookmarkChange.self, from: payload) else { continue }
-                result[bookmarkId] = change
-            }
-            return result
-        }
+        return await context.perform { Self.pendingChanges(of: account, in: context) }
     }
 
     func pendingCount() async -> Int {
+        guard let account = accountProvider.currentAccount() else { return 0 }
         let context = coreDataManager.context
         return await context.perform {
-            (try? context.count(for: PendingBookmarkChangeEntity.fetchRequest())) ?? 0
+            (try? context.count(for: Self.fetchRequest(account: account))) ?? 0
+        }
+    }
+
+    // MARK: - Cache
+
+    func refreshCache(with bookmarks: [Bookmark]) async {
+        guard !bookmarks.isEmpty, let account = accountProvider.currentAccount() else { return }
+        let context = coreDataManager.context
+        await context.perform { [logger] in
+            // Read again here, so a change made since the fetch is not overwritten.
+            let pending = Self.pendingChanges(of: account, in: context)
+            let cachedStates = Self.cachedStates(of: bookmarks.map(\.id), in: context)
+
+            for bookmark in bookmarks.map({ pending[$0.id]?.applied(to: $0) ?? $0 }) {
+                guard let cached = cachedStates[bookmark.id], cached != CachedState(bookmark) else { continue }
+                Self.cachedBookmark(id: bookmark.id, in: context).map(bookmark.updateEntity)
+            }
+
+            guard context.hasChanges else { return }
+            do {
+                try context.save()
+            } catch {
+                logger.error("Failed to refresh cached bookmarks: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -110,7 +135,6 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
     }
 
     private struct Entry {
-        let bookmarkId: String
         let change: PendingBookmarkChange
         let updatedAt: Date
     }
@@ -119,38 +143,36 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
         case success
         case keep
         case discard
-        case connectivityFailure
+        case signedOut
+        case serverUnavailable
     }
 
     private func runSyncPass() async {
-        guard canSyncNow.withLock({ $0 }) else { return }
+        guard let account = accountProvider.currentAccount(), canSync(as: account) else { return }
 
-        let context = coreDataManager.context
-        let entries: [Entry] = await context.perform {
-            let entities = (try? context.fetch(PendingBookmarkChangeEntity.fetchRequest())) ?? []
-            return entities.compactMap { entity -> Entry? in
-                guard let bookmarkId = entity.bookmarkId,
-                      let payload = entity.payload,
-                      let change = try? JSONDecoder().decode(PendingBookmarkChange.self, from: payload),
-                      let updatedAt = entity.updatedAt else { return nil }
-                return Entry(bookmarkId: bookmarkId, change: change, updatedAt: updatedAt)
-            }
+        guard await adoptUnboundEntries(for: account) else {
+            scheduleRetry()
+            return
         }
 
-        for entry in entries {
-            guard canSyncNow.withLock({ $0 }) else { return }
+        for entry in await entries(of: account) {
+            guard canSync(as: account) else { return }
 
-            switch await syncEntry(entry.change) {
-            case .connectivityFailure:
-                logger.warning("Pending change sync stopped, server unreachable")
+            switch await outcome(for: entry.change) {
+            case .serverUnavailable:
+                logger.warning("Pending change sync stopped, server unavailable")
+                scheduleRetry()
+                return
+            case .signedOut:
+                logger.warning("Pending change sync stopped, session is no longer valid")
                 return
             case .keep:
                 continue
             case .discard:
-                logger.error("Discarding pending change for bookmark \(entry.bookmarkId) after a permanent server error")
-                await deleteIfUnchanged(bookmarkId: entry.bookmarkId, expectedUpdatedAt: entry.updatedAt)
+                logger.error("Discarding pending change for bookmark \(entry.change.bookmarkId) after a permanent server error")
+                await deleteIfUnchanged(entry, account: account)
             case .success:
-                await deleteIfUnchanged(bookmarkId: entry.bookmarkId, expectedUpdatedAt: entry.updatedAt)
+                await deleteIfUnchanged(entry, account: account)
                 if entry.change.isArchived != nil {
                     Self.post(.bookmarkArchiveStateSynced)
                 }
@@ -158,22 +180,102 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
         }
     }
 
-    private func syncEntry(_ change: PendingBookmarkChange) async -> SyncOutcome {
-        var serverProgress: Int?
-        if change.readProgress != nil, !change.overridesServerProgress {
-            do {
-                serverProgress = try await bookmarksRepository.fetchBookmark(id: change.bookmarkId).readProgress
-            } catch {
-                return classify(error)
+    private func canSync(as account: String) -> Bool {
+        canSyncNow.withLock { $0 } && accountProvider.currentAccount() == account
+    }
+
+    private func entries(of account: String) async -> [Entry] {
+        let context = coreDataManager.context
+        return await context.perform {
+            let entities = (try? context.fetch(Self.fetchRequest(account: account))) ?? []
+            return entities.compactMap { entity in
+                guard let change = entity.change, let updatedAt = entity.updatedAt else { return nil }
+                return Entry(change: change, updatedAt: updatedAt)
             }
         }
+    }
 
-        // Nothing left to send once the max-rule drops the only queued field.
-        guard let request = change.updateRequest(serverProgress: serverProgress) else {
-            return .success
+    /// Nothing else would start a sync when only the server comes back.
+    private func scheduleRetry() {
+        let isFirst = isRetryScheduled.withLock { isScheduled in
+            defer { isScheduled = true }
+            return !isScheduled
+        }
+        guard isFirst else { return }
+
+        Task { [weak self, retryInterval] in
+            try? await Task.sleep(for: retryInterval)
+            self?.isRetryScheduled.withLock { $0 = false }
+            await self?.sync()
+        }
+    }
+
+    // MARK: - Entries without an account
+
+    /// Entries from before they were bound to an account. Bookmark ids are unique across servers,
+    /// so an entry belongs to this account if the account has the bookmark. All others stay.
+    /// Returns false when the server could not be asked.
+    private func adoptUnboundEntries(for account: String) async -> Bool {
+        let context = coreDataManager.context
+        let bookmarkIds = await context.perform {
+            ((try? context.fetch(Self.fetchRequest(account: nil))) ?? []).compactMap(\.bookmarkId)
         }
 
+        for bookmarkId in bookmarkIds {
+            guard canSync(as: account) else { return true }
+            do {
+                _ = try await bookmarksRepository.fetchBookmark(id: bookmarkId)
+            } catch {
+                if classify(error) == .serverUnavailable { return false }
+                continue
+            }
+            guard canSync(as: account) else { return true }
+            await bind(bookmarkId: bookmarkId, to: account)
+        }
+        return true
+    }
+
+    private func bind(bookmarkId: String, to account: String) async {
+        let context = coreDataManager.context
+        await context.perform { [weak self] in
+            // Finds the account's own entry first. Then there is nothing to bind.
+            guard let entity = try? self?.findEntity(bookmarkId: bookmarkId, account: account, in: context),
+                  entity.account == nil else { return }
+            entity.account = account
+            try? context.save()
+        }
+        Self.post(.pendingBookmarkChangesDidChange)
+    }
+
+    // MARK: - Sending
+
+    private func outcome(for change: PendingBookmarkChange) async -> SyncOutcome {
+        let first = await send(change)
+        guard first == .discard else { return first }
+        // A proxy answers 404 as well while Readeck is down. Only trust the rejection
+        // if Readeck itself is there and rejects the change again.
+        guard await isReadeckAnswering() else { return .serverUnavailable }
+        return await send(change)
+    }
+
+    private func isReadeckAnswering() async -> Bool {
         do {
+            _ = try await bookmarksRepository.fetchBookmarks(state: nil, limit: 1, offset: nil, search: nil, type: nil, tag: nil, sort: nil)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func send(_ change: PendingBookmarkChange) async -> SyncOutcome {
+        do {
+            var serverProgress: Int?
+            if change.readProgress != nil, !change.overridesServerProgress {
+                serverProgress = try await bookmarksRepository.fetchBookmark(id: change.bookmarkId).readProgress
+            }
+            // Nothing left to send once the max-rule drops the only queued field.
+            guard let request = change.updateRequest(serverProgress: serverProgress) else { return .success }
+
             try await bookmarksRepository.updateBookmark(id: change.bookmarkId, updateRequest: request)
             return .success
         } catch {
@@ -182,32 +284,35 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
     }
 
     private func classify(_ error: Error) -> SyncOutcome {
-        if error is URLError { return .connectivityFailure }
-        if let apiError = error as? APIError {
-            switch apiError {
-            case .serverError(let statusCode), .serverErrorWithMessage(let statusCode, _):
-                return isPermanent(statusCode) ? .discard : .keep
-            case .invalidURL, .invalidResponse, .endpointNotAvailable:
-                return .keep
-            }
+        if error is URLError { return .serverUnavailable }
+        switch error as? APIError {
+        case .serverError(let statusCode), .serverErrorWithMessage(let statusCode, _):
+            return classify(statusCode: statusCode)
+        case .invalidResponse:
+            return .serverUnavailable
+        case .invalidURL, .endpointNotAvailable, nil:
+            return .keep
         }
-        return .keep
     }
 
-    /// Session, permission, timeout and rate limit errors say nothing about the change itself.
-    private func isPermanent(_ statusCode: Int) -> Bool {
-        (400..<500).contains(statusCode) && ![401, 403, 408, 429].contains(statusCode)
+    private func classify(statusCode: Int) -> SyncOutcome {
+        switch statusCode {
+        case 401: .signedOut
+        case 403: .keep
+        case 408, 429: .serverUnavailable
+        case 400..<500: .discard
+        case _ where API.recoverableGatewayStatusCodes.contains(statusCode): .serverUnavailable
+        default: .keep
+        }
     }
 
-    private func deleteIfUnchanged(bookmarkId: String, expectedUpdatedAt: Date) async {
+    private func deleteIfUnchanged(_ entry: Entry, account: String) async {
         let context = coreDataManager.context
-        await context.perform {
-            let fetchRequest: NSFetchRequest<PendingBookmarkChangeEntity> = PendingBookmarkChangeEntity.fetchRequest()
-            fetchRequest.predicate = NSPredicate(format: "bookmarkId == %@", bookmarkId)
-            fetchRequest.fetchLimit = 1
-            guard let entity = (try? context.fetch(fetchRequest))?.first else { return }
+        await context.perform { [weak self] in
             // A newer change may have arrived while this one was in flight; that one stays.
-            guard entity.updatedAt == expectedUpdatedAt else { return }
+            guard let entity = try? self?.findEntity(bookmarkId: entry.change.bookmarkId, account: account, in: context),
+                  entity.account == account,
+                  entity.updatedAt == entry.updatedAt else { return }
             context.delete(entity)
             try? context.save()
         }
@@ -225,21 +330,81 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
 
     // MARK: - Helpers
 
-    private func findOrCreateEntity(for bookmarkId: String, in context: NSManagedObjectContext) throws -> PendingBookmarkChangeEntity {
-        let fetchRequest: NSFetchRequest<PendingBookmarkChangeEntity> = PendingBookmarkChangeEntity.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "bookmarkId == %@", bookmarkId)
-        fetchRequest.fetchLimit = 1
-        return try context.fetch(fetchRequest).first ?? PendingBookmarkChangeEntity(context: context)
+    private static func fetchRequest(account: String?) -> NSFetchRequest<PendingBookmarkChangeEntity> {
+        let request: NSFetchRequest<PendingBookmarkChangeEntity> = PendingBookmarkChangeEntity.fetchRequest()
+        request.predicate = account.map { NSPredicate(format: "account == %@", $0) } ?? NSPredicate(format: "account == nil")
+        return request
+    }
+
+    private static func pendingChanges(of account: String, in context: NSManagedObjectContext) -> [String: PendingBookmarkChange] {
+        let changes = ((try? context.fetch(fetchRequest(account: account))) ?? []).compactMap(\.change)
+        return Dictionary(changes.map { ($0.bookmarkId, $0) }) { first, _ in first }
+    }
+
+    /// The account's entry, or one without an account: who changes a bookmark has it, so it is theirs.
+    private func findEntity(bookmarkId: String, account: String?, in context: NSManagedObjectContext) throws -> PendingBookmarkChangeEntity? {
+        for candidate in [account, nil] {
+            let request = Self.fetchRequest(account: candidate)
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                request.predicate, NSPredicate(format: "bookmarkId == %@", bookmarkId)
+            ].compactMap(\.self))
+            request.fetchLimit = 1
+            if let entity = try context.fetch(request).first { return entity }
+        }
+        return nil
     }
 
     /// Reflects the merged change onto the cached `BookmarkEntity`, if any, so the
     /// offline cache and reader show it right away, without waiting for a sync.
     private func applyToCache(_ pending: PendingBookmarkChange, in context: NSManagedObjectContext) {
-        let fetchRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
-        fetchRequest.predicate = NSPredicate(format: "id == %@", pending.bookmarkId)
-        fetchRequest.fetchLimit = 1
-        guard let entity = (try? context.fetch(fetchRequest))?.first,
+        guard let entity = Self.cachedBookmark(id: pending.bookmarkId, in: context),
               let bookmark = entity.toDomain() else { return }
         pending.applied(to: bookmark).updateEntity(entity)
+    }
+
+    private static func cachedBookmark(id: String, in context: NSManagedObjectContext) -> BookmarkEntity? {
+        let fetchRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
+        fetchRequest.predicate = NSPredicate(format: "id == %@", id)
+        fetchRequest.fetchLimit = 1
+        return (try? context.fetch(fetchRequest))?.first
+    }
+
+    /// Reads single columns, because loading the entities would pull every article's HTML into memory.
+    private static func cachedStates(of ids: [String], in context: NSManagedObjectContext) -> [String: CachedState] {
+        let request = NSFetchRequest<NSDictionary>(entityName: "BookmarkEntity")
+        request.predicate = NSPredicate(format: "id IN %@", ids)
+        request.resultType = .dictionaryResultType
+        request.propertiesToFetch = ["id", "isArchived", "isMarked", "readProgress", "labels"]
+
+        let rows = (try? context.fetch(request)) ?? []
+        let states = rows.compactMap { row in (row["id"] as? String).map { ($0, CachedState(row)) } }
+        return Dictionary(states) { first, _ in first }
+    }
+}
+
+private struct CachedState: Equatable {
+    let isArchived: Bool
+    let isMarked: Bool
+    let readProgress: Int
+    let labels: String
+
+    init(_ bookmark: Bookmark) {
+        isArchived = bookmark.isArchived
+        isMarked = bookmark.isMarked
+        readProgress = bookmark.readProgress
+        labels = bookmark.labels.joined(separator: "\n")
+    }
+
+    init(_ row: NSDictionary) {
+        isArchived = row["isArchived"] as? Bool ?? false
+        isMarked = row["isMarked"] as? Bool ?? false
+        readProgress = row["readProgress"] as? Int ?? 0
+        labels = row["labels"] as? String ?? ""
+    }
+}
+
+private extension PendingBookmarkChangeEntity {
+    var change: PendingBookmarkChange? {
+        payload.flatMap { try? JSONDecoder().decode(PendingBookmarkChange.self, from: $0) }
     }
 }
