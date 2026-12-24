@@ -106,6 +106,8 @@ struct BookmarkCardView: View {
                             onUndoDelete?(bookmark.id)
                         }
                         .accessibilityAddTraits(.isButton)
+                        .opacity(pendingDelete.isDeleting ? 0 : 1)
+                        .disabled(pendingDelete.isDeleting)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)

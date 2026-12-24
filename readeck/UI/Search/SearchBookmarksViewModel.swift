@@ -97,6 +97,7 @@ final class SearchBookmarksViewModel {
     func toggleArchive(bookmark: Bookmark) async {
         do {
             try await updateBookmarkUseCase.toggleArchive(bookmarkId: bookmark.id, isArchived: !bookmark.isArchived)
+            updateRow(id: bookmark.id) { $0.isArchived = !bookmark.isArchived }
             await refresh()
         } catch {
             Logger.viewModel.error("❌ Failed to change archive status: \(error.localizedDescription)")
@@ -110,6 +111,7 @@ final class SearchBookmarksViewModel {
     func toggleFavorite(bookmark: Bookmark) async {
         do {
             try await updateBookmarkUseCase.toggleFavorite(bookmarkId: bookmark.id, isMarked: !bookmark.isMarked)
+            updateRow(id: bookmark.id) { $0.isMarked = !bookmark.isMarked }
             await refresh()
         } catch {
             Logger.viewModel.error("❌ Failed to change favorite status: \(error.localizedDescription)")
@@ -118,6 +120,13 @@ final class SearchBookmarksViewModel {
                 comment: "Favorite error"
             )
         }
+    }
+
+    /// Shows a change at once, also when the results can't be loaded again.
+    private func updateRow(id: String, _ change: (inout Bookmark) -> Void) {
+        guard var page = bookmarks, let index = page.bookmarks.firstIndex(where: { $0.id == id }) else { return }
+        change(&page.bookmarks[index])
+        bookmarks = page
     }
 
     func delete(_ bookmark: Bookmark) async {

@@ -7,22 +7,27 @@ final class PendingDeletionQueue {
     private(set) var items: [String: PendingDelete] = [:]
 
     func schedule(_ bookmark: Bookmark, delete: @escaping (Bookmark) async -> Void) {
-        undo(bookmarkId: bookmark.id)
+        guard items[bookmark.id] == nil else { return }
         items[bookmark.id] = PendingDelete(bookmark: bookmark)
         startCountdown(for: bookmark.id)
 
         items[bookmark.id]?.deleteTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, items[bookmark.id] != nil else { return }
+            guard !Task.isCancelled, let item = items[bookmark.id] else { return }
 
+            item.isDeleting = true
+            items[bookmark.id] = item
             await delete(bookmark)
             items[bookmark.id]?.timer?.invalidate()
             items.removeValue(forKey: bookmark.id)
         }
     }
 
+    /// Does nothing once the delete was sent. Cutting that request off would report a
+    /// failed delete although the server may already have done it.
     func undo(bookmarkId: String) {
-        guard let item = items.removeValue(forKey: bookmarkId) else { return }
+        guard let item = items[bookmarkId], !item.isDeleting else { return }
+        items.removeValue(forKey: bookmarkId)
         item.deleteTask?.cancel()
         item.timer?.invalidate()
     }
@@ -56,6 +61,7 @@ final class PendingDelete: Identifiable {
     let id = UUID()
     let bookmark: Bookmark
     var progress = 0.0
+    var isDeleting = false
     var timer: Timer?
     var deleteTask: Task<Void, Never>?
 

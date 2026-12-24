@@ -24,13 +24,13 @@ struct Bookmark {
     let readingTime: Int?
     let wordCount: Int?
     let hasArticle: Bool
-    let isArchived: Bool
+    var isArchived: Bool
     let isDeleted: Bool
-    let isMarked: Bool
-    let labels: [String]
+    var isMarked: Bool
+    var labels: [String]
     let lang: String?
     let loaded: Bool
-    let readProgress: Int
+    var readProgress: Int
     let documentType: String
     let state: Int
     let textDirection: String
