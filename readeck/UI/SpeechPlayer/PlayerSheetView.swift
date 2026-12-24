@@ -2,14 +2,12 @@ import SwiftUI
 
 struct PlayerSheetView: View {
     var viewModel: SpeechPlayerViewModel
-    @State private var seekPosition: Double?
-    @State private var isSeeking = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
                 playerHeader
-                seekBar
+                PlayerSeekBar(viewModel: viewModel)
                 transportControls
                 speedAndVolume
                 queueSection
@@ -63,44 +61,6 @@ struct PlayerSheetView: View {
                     .font(.system(size: 48))
                     .foregroundColor(.secondary)
             )
-    }
-
-    // MARK: - Seek Bar
-
-    @ViewBuilder
-    private var seekBar: some View {
-        VStack(spacing: 4) {
-            Slider(
-                value: Binding(
-                    get: { seekPosition ?? viewModel.articleProgress },
-                    set: { newValue in
-                        seekPosition = newValue
-                        isSeeking = true
-                    }
-                ),
-                in: 0...1
-            ) { editing in
-                if !editing, let position = seekPosition {
-                    viewModel.seekToPosition(position)
-                    seekPosition = nil
-                    isSeeking = false
-                }
-            }
-            .accentColor(.accentColor)
-
-            HStack {
-                Text(formatTime(viewModel.estimatedCurrentTime))
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .monospacedDigit()
-                Spacer()
-                Text(formatTime(viewModel.estimatedDuration))
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .monospacedDigit()
-            }
-        }
-        .padding(.horizontal, 24)
     }
 
     // MARK: - Transport Controls
@@ -248,8 +208,46 @@ struct PlayerSheetView: View {
             }
         }
     }
+}
 
-    // MARK: - Helpers
+/// The position changes with every spoken word. In a view of its own it does not rebuild
+/// the rest of the sheet, which made the open speed menu miss taps.
+private struct PlayerSeekBar: View {
+    var viewModel: SpeechPlayerViewModel
+    @State private var seekPosition: Double?
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Slider(
+                value: Binding(
+                    get: { seekPosition ?? viewModel.articleProgress },
+                    set: { newValue in
+                        seekPosition = newValue
+                    }
+                ),
+                in: 0...1
+            ) { editing in
+                if !editing, let position = seekPosition {
+                    viewModel.seekToPosition(position)
+                    seekPosition = nil
+                }
+            }
+            .accentColor(.accentColor)
+
+            HStack {
+                Text(formatTime(viewModel.estimatedCurrentTime))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .monospacedDigit()
+                Spacer()
+                Text(formatTime(viewModel.estimatedDuration))
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .monospacedDigit()
+            }
+        }
+        .padding(.horizontal, 24)
+    }
 
     private func formatTime(_ seconds: TimeInterval) -> String {
         let totalSeconds = Int(seconds)

@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import AVFoundation
+import Observation
 @testable import readeck
 
 /// Exercises the queue transitions through the shared TTSManager callbacks,
@@ -124,6 +125,26 @@ struct SpeechQueueTests {
 
         #expect(queue.queueItems.map(\.id) == ["A", "B"])
         #expect(queue.currentItem?.id == "A")
+
+        queue.clear()
+    }
+
+    @Test("Spoken words do not rebuild the views that show the queue")
+    func spokenWordsKeepTheQueueViewsStill() {
+        let queue = SpeechQueue.shared
+        queue.clear()
+        queue.enqueue(makeItem(id: "A"))
+        nonisolated(unsafe) var changes = 0
+        withObservationTracking {
+            _ = queue.queueItems
+        } onChange: {
+            changes += 1
+        }
+
+        TTSManager.shared.onPositionUpdate?(5)
+
+        // Views that are rebuilt with every word miss taps.
+        #expect(changes == 0)
 
         queue.clear()
     }

@@ -316,8 +316,9 @@ final class SpeechQueue {
 
     func updateCurrentPosition(_ characterIndex: Int) {
         guard !queue.isEmpty else { return }
+        // Not copied to queueItems: this runs with every spoken word, and rebuilding the
+        // player that often makes its buttons miss taps.
         queue[0].lastCharacterIndex = characterIndex
-        queueItems = queue
 
         // Save every 5 seconds
         let now = Date()
