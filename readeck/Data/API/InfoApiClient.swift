@@ -8,6 +8,7 @@ import Foundation
 
 protocol PInfoApiClient: Sendable {
     func getServerInfo(endpoint: String?) async throws -> ServerInfoDto
+    func isServerAnswering() async -> Bool
 }
 
 final class InfoApiClient: PInfoApiClient {
@@ -55,6 +56,16 @@ final class InfoApiClient: PInfoApiClient {
         logger.logNetworkRequest(method: "GET", url: url.absoluteString, statusCode: httpResponse.statusCode)
 
         return try JSONDecoder().decode(ServerInfoDto.self, from: data)
+    }
+
+    /// Any HTTP answer counts, also an error: old servers have no `/api/info`.
+    func isServerAnswering() async -> Bool {
+        do {
+            _ = try await getServerInfo()
+            return true
+        } catch {
+            return !error.isConnectionFailure
+        }
     }
 
     // MARK: - Private Helpers

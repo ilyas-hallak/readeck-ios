@@ -54,12 +54,22 @@ protocol UseCaseFactory {
 final class DefaultUseCaseFactory: UseCaseFactory {
     // One shared session, configured with timeouts, for the whole app.
     private let httpSession: HTTPSession = HTTPSessionFactory.makeDefault()
-    // Content requests fail fast while the user chose to go offline. Token refresh and
-    // the reachability check keep the raw session, so they still reach the server.
+    // Content requests fail fast while the app is offline. Token refresh and the
+    // reachability check keep the raw session, so they still reach the server.
     private lazy var gatedHTTPSession: HTTPSession = OfflineGatedHTTPSession(
         base: httpSession,
-        isForcedOffline: networkMonitorRepository.isForcedOffline
+        isForcedOffline: networkMonitorRepository.isForcedOffline,
+        isServerUnreachable: networkMonitorRepository.isServerUnreachable,
+        onConnectionProblem: { [serverConnectionWatcher] in serverConnectionWatcher.checkConnection() },
+        onAnswer: { [serverConnectionWatcher] in serverConnectionWatcher.reportAnswer() }
     )
+    private lazy var serverConnectionWatcher = ServerConnectionWatcher(
+        networkMonitor: networkMonitorRepository
+    ) { [connectionCheckClient] in
+        await connectionCheckClient.isServerAnswering()
+    }
+    // A session of its own: on the shared one the check would queue behind the dead connection.
+    private lazy var connectionCheckClient = InfoApiClient(tokenProvider: tokenProvider, session: HTTPSessionFactory.makeDefault())
     private lazy var tokenProvider = KeychainTokenProvider(session: httpSession)
     private lazy var api: PAPI = API(tokenProvider: tokenProvider, session: gatedHTTPSession)
     private lazy var profileApiClient: PProfileApiClient = ProfileApiClient(tokenProvider: tokenProvider, session: gatedHTTPSession)
