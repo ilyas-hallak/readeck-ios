@@ -55,6 +55,7 @@ struct SearchBookmarksView: View {
             if let bookmarks = viewModel.bookmarks?.bookmarks, !bookmarks.isEmpty {
                 List(bookmarks) { bookmark in
                     Button(action: {
+                        guard viewModel.pendingDeletes[bookmark.id] == nil else { return }
                         if UIDevice.isPhone {
                             selectedBookmarkId = bookmark.id
                         } else {
@@ -72,7 +73,12 @@ struct SearchBookmarksView: View {
                             bookmark: bookmark,
                             currentState: .all,
                             layout: cardLayoutStyle,
-                            onSwipeAction: { _, _ in },
+                            pendingDelete: viewModel.pendingDeletes[bookmark.id],
+                            swipeActionConfig: appSettings.swipeActionConfig,
+                            onSwipeAction: { action, bookmark in
+                                viewModel.handleSwipeAction(action, bookmark: bookmark, urlOpener: appSettings.urlOpener)
+                            },
+                            onUndoDelete: { viewModel.undoDelete(bookmarkId: $0) },
                             onPlayNext: appSettings.enableTTS ? { bookmark in
                                 SpeechQueue.shared.insertAfterCurrent(bookmark.toSpeechQueueItem())
                             } : nil
@@ -104,6 +110,7 @@ struct SearchBookmarksView: View {
             Spacer()
         }
         .background(listBackground)
+        .searchActionPresentations(viewModel)
         .navigationTitle("Search")
         .navigationDestination(
             item: Binding<String?>(
@@ -135,5 +142,19 @@ struct SearchBookmarksView: View {
                 cardLayoutStyle = layout
             }
         }
+    }
+}
+
+extension View {
+    /// The label sheet and the error alert behind the swipe actions in the search results.
+    func searchActionPresentations(_ viewModel: SearchBookmarksViewModel) -> some View {
+        @Bindable var viewModel = viewModel
+        return self
+            .actionErrorAlert($viewModel.actionErrorMessage)
+            .sheet(item: $viewModel.showTagsBookmark) {
+                Task { await viewModel.refresh() }
+            } content: { bookmark in
+                BookmarkLabelsView(bookmarkId: bookmark.id, initialLabels: bookmark.labels)
+            }
     }
 }

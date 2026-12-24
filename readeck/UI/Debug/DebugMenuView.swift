@@ -213,10 +213,24 @@ struct DebugMenuView: View {
             .alert("Reset Core Data?", isPresented: $viewModel.showResetDatabaseAlert) {
                 Button("Cancel", role: .cancel) { }
                 Button("Reset", role: .destructive) {
-                    viewModel.resetCoreData()
+                    Task {
+                        await viewModel.resetCoreData()
+                    }
                 }
             } message: {
                 Text("⚠️ WARNING: This will delete ALL local data including bookmarks, cache, and settings. This cannot be undone!")
+            }
+            .alert(
+                "Reset Core Data",
+                isPresented: Binding(
+                    get: { viewModel.resetDatabaseResult != nil },
+                    set: { if !$0 { viewModel.resetDatabaseResult = nil } }
+                ),
+                presenting: viewModel.resetDatabaseResult
+            ) { _ in
+                Button("OK", role: .cancel) { }
+            } message: { result in
+                Text(result)
             }
         }
     }
@@ -284,6 +298,7 @@ struct DebugMenuView: View {
 final class DebugMenuViewModel {
     var showResetCacheAlert = false
     var showResetDatabaseAlert = false
+    var resetDatabaseResult: String?
     var cachedArticlesCount = 0
     var cacheSize = "0 KB"
     var selectedBookmarkId: String?
@@ -369,18 +384,19 @@ final class DebugMenuViewModel {
         }
     }
 
-    func resetCoreData() {
+    func resetCoreData() async {
         do {
             try coreDataManager.resetDatabase()
-            logger.warning("Core Data reset via Debug Menu - App restart required")
-
-            // Show alert that restart is needed
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                fatalError("Core Data has been reset. Please restart the app.")
-            }
+            logger.warning("Core Data reset via Debug Menu")
+            resetDatabaseResult = "All local data was deleted."
+            // Lists and settings on screen still show the old data.
+            NotificationCenter.default.post(name: .settingsChanged, object: nil)
         } catch {
             logger.error("Failed to reset Core Data: \(error.localizedDescription)")
+            resetDatabaseResult = "Reset failed: \(error.localizedDescription)"
         }
+        selectedBookmarkId = nil
+        await loadCacheInfo()
     }
 }
 

@@ -35,7 +35,8 @@ final class BookmarksViewModel {
     var shareTitle = ""
 
     // Undo delete functionality
-    var pendingDeletes: [String: PendingDelete] = [:] // bookmarkId -> PendingDelete
+    private let deletionQueue = PendingDeletionQueue()
+    var pendingDeletes: [String: PendingDelete] { deletionQueue.items }
 
     // Prevent concurrent updates
     private var isUpdating = false
@@ -394,67 +395,11 @@ final class BookmarksViewModel {
     }
 
     func deleteBookmarkWithUndo(bookmark: Bookmark) {
-        // Don't remove from UI immediately - just mark as pending
-        let pendingDelete = PendingDelete(bookmark: bookmark)
-        pendingDeletes[bookmark.id] = pendingDelete
-
-        // Start countdown timer for this specific delete
-        startDeleteCountdown(for: bookmark.id)
-
-        // Schedule actual delete after 3 seconds
-        let deleteTask = Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000) // 3 seconds
-
-            // Check if not cancelled and still pending
-            if !Task.isCancelled, pendingDeletes[bookmark.id] != nil {
-                await executeDelete(bookmark: bookmark)
-                await MainActor.run {
-                    // Clean up
-                    pendingDeletes[bookmark.id]?.timer?.invalidate()
-                    pendingDeletes.removeValue(forKey: bookmark.id)
-                }
-            }
-        }
-
-        // Store the task in the pending delete
-        pendingDeletes[bookmark.id]?.deleteTask = deleteTask
+        deletionQueue.schedule(bookmark) { await self.executeDelete(bookmark: $0) }
     }
 
     func undoDelete(bookmarkId: String) {
-        guard let pendingDelete = pendingDeletes[bookmarkId] else { return }
-
-        // Cancel the delete task and timer
-        pendingDelete.deleteTask?.cancel()
-        pendingDelete.timer?.invalidate()
-
-        // Remove from pending deletes
-        pendingDeletes.removeValue(forKey: bookmarkId)
-    }
-
-    private func startDeleteCountdown(for bookmarkId: String) {
-        // Scheduled on the main run loop, so the timer fires on the main thread.
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
-            let isRunning = MainActor.assumeIsolated {
-                self?.advanceDeleteCountdown(for: bookmarkId) ?? false
-            }
-            if !isRunning {
-                timer.invalidate()
-            }
-        }
-
-        pendingDeletes[bookmarkId]?.timer = timer
-    }
-
-    /// Returns whether the countdown should keep running.
-    private func advanceDeleteCountdown(for bookmarkId: String) -> Bool {
-        guard let pendingDelete = pendingDeletes[bookmarkId] else { return false }
-
-        pendingDelete.progress += 1.0 / 30.0 // 3 seconds / 0.1 interval = 30 steps
-
-        // Trigger UI update by modifying the dictionary
-        pendingDeletes[bookmarkId] = pendingDelete
-
-        return pendingDelete.progress < 1.0
+        deletionQueue.undo(bookmarkId: bookmarkId)
     }
 
     private func executeDelete(bookmark: Bookmark) async {
@@ -536,17 +481,5 @@ final class BookmarksViewModel {
             errorMessage = "Error loading bookmarks: \(error.localizedDescription)"
             logger.error("Unknown error type: \(type(of: error)) - \(error.localizedDescription)")
         }
-    }
-}
-
-final class PendingDelete: Identifiable {
-    let id = UUID()
-    let bookmark: Bookmark
-    var progress = 0.0
-    var timer: Timer?
-    var deleteTask: Task<Void, Never>?
-
-    init(bookmark: Bookmark) {
-        self.bookmark = bookmark
     }
 }

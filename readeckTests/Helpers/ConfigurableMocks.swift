@@ -68,6 +68,18 @@ class ConfigurableUpdateBookmarkUseCase: PUpdateBookmarkUseCase, @unchecked Send
     func removeLabels(bookmarkId: String, labels: [String]) async throws { try result.get() }
 }
 
+class ConfigurableSearchBookmarksUseCase: PSearchBookmarksUseCase, @unchecked Sendable {
+    var result: Result<BookmarksPage, Error> = .success(
+        BookmarksPage(bookmarks: [.mock], currentPage: 1, totalCount: 1, totalPages: 1, links: nil)
+    )
+    var executeCallCount = 0
+
+    func execute(search: String) async throws -> BookmarksPage {
+        executeCallCount += 1
+        return try result.get()
+    }
+}
+
 class ConfigurableDeleteBookmarkUseCase: PDeleteBookmarkUseCase, @unchecked Sendable {
     var result: Result<Void, Error> = .success(())
     var deleteCalled = false

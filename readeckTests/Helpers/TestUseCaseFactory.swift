@@ -7,6 +7,7 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockGetBookmarks = ConfigurableGetBookmarksUseCase()
     let mockUpdateBookmark = ConfigurableUpdateBookmarkUseCase()
     let mockDeleteBookmark = ConfigurableDeleteBookmarkUseCase()
+    let mockSearchBookmarks = ConfigurableSearchBookmarksUseCase()
     let mockGetBookmark = ConfigurableGetBookmarkUseCase()
     let mockGetBookmarkArticle = ConfigurableGetBookmarkArticleUseCase()
     let mockLogin = ConfigurableLoginUseCase()
@@ -55,7 +56,7 @@ class TestUseCaseFactory: UseCaseFactory {
 
     // Non-configurable — use existing mocks from MockUseCaseFactory pattern
     func makeLoadSettingsUseCase() -> PLoadSettingsUseCase { MockLoadSettingsUseCase() }
-    func makeSearchBookmarksUseCase() -> PSearchBookmarksUseCase { MockSearchBookmarksUseCase() }
+    func makeSearchBookmarksUseCase() -> PSearchBookmarksUseCase { mockSearchBookmarks }
     func makeSaveServerSettingsUseCase() -> PSaveServerSettingsUseCase { MockSaveServerSettingsUseCase() }
     func makeAddLabelsToBookmarkUseCase() -> PAddLabelsToBookmarkUseCase { MockAddLabelsToBookmarkUseCase() }
     func makeRemoveLabelsFromBookmarkUseCase() -> PRemoveLabelsFromBookmarkUseCase { MockRemoveLabelsFromBookmarkUseCase() }
