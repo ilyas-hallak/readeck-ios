@@ -5,10 +5,14 @@ final class LabelsRepository: PLabelsRepository {
     private let api: PAPI
 
     private let coreDataManager: CoreDataManager
+    /// One context for every write, so they run one after the other. Two at the same time
+    /// would both miss the label the other one is about to insert, and store it twice.
+    private let writeContext: NSManagedObjectContext
 
     init(api: PAPI, coreDataManager: CoreDataManager = .shared) {
         self.api = api
         self.coreDataManager = coreDataManager
+        self.writeContext = coreDataManager.newBackgroundContext()
     }
 
     func getLabels() async throws -> [BookmarkLabel] {
@@ -59,14 +63,12 @@ final class LabelsRepository: PLabelsRepository {
     }
 
     func saveLabels(_ dtos: [BookmarkLabelDto]) async throws {
-        let backgroundContext = coreDataManager.newBackgroundContext()
-
-        try await backgroundContext.perform {
+        try await writeContext.perform { [writeContext] in
             // Batch fetch all existing labels
             let fetchRequest: NSFetchRequest<TagEntity> = TagEntity.fetchRequest()
             fetchRequest.propertiesToFetch = ["name", "count"]
 
-            let existingEntities = try backgroundContext.fetch(fetchRequest)
+            let existingEntities = try writeContext.fetch(fetchRequest)
             var existingByName: [String: TagEntity] = [:]
             for entity in existingEntities {
                 if let name = entity.name {
@@ -86,22 +88,20 @@ final class LabelsRepository: PLabelsRepository {
                     }
                 } else {
                     // Insert new label
-                    dto.toEntity(context: backgroundContext)
+                    dto.toEntity(context: writeContext)
                     insertCount += 1
                 }
             }
 
             // Only save if there are changes
             if insertCount > 0 || updateCount > 0 {
-                try backgroundContext.save()
+                try writeContext.save()
             }
         }
     }
 
     func saveNewLabel(name: String) async throws {
-        let backgroundContext = coreDataManager.newBackgroundContext()
-
-        try await backgroundContext.perform {
+        try await writeContext.perform { [writeContext] in
             let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmedName.isEmpty else { return }
 
@@ -110,15 +110,15 @@ final class LabelsRepository: PLabelsRepository {
             fetchRequest.predicate = NSPredicate(format: "name == %@", trimmedName)
             fetchRequest.fetchLimit = 1
 
-            let existingTags = try backgroundContext.fetch(fetchRequest)
+            let existingTags = try writeContext.fetch(fetchRequest)
 
             // Only create if it doesn't exist
             if existingTags.isEmpty {
-                let newTag = TagEntity(context: backgroundContext)
+                let newTag = TagEntity(context: writeContext)
                 newTag.name = trimmedName
                 newTag.count = 1 // New label is being used immediately
 
-                try backgroundContext.save()
+                try writeContext.save()
             }
         }
     }
