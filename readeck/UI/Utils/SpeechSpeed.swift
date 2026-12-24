@@ -1,29 +1,35 @@
 import AVFoundation
 
 /// Maps the user-facing speed multiplier (1x = normal speaking speed) to the
-/// raw `AVSpeechUtterance.rate`. The two are not the same scale:
-/// `AVSpeechUtteranceDefaultSpeechRate` (0.5) is normal speed, not 0.5x.
+/// raw `AVSpeechUtterance.rate`.
 enum SpeechSpeed {
     static let defaultMultiplier: Float = 1.0
-    static let availableMultipliers: [Float] = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+
+    /// The engine's scale is not linear: 0.5 is normal speed, but 0.75 already speaks
+    /// about 2.5x and 1.0 about 4x as fast. These rates were measured on the length of
+    /// the rendered audio, with the same result for the English and German system voice.
+    private static let steps: [(multiplier: Float, rate: Float)] = [
+        (0.75, 0.23),
+        (1.0, AVSpeechUtteranceDefaultSpeechRate),
+        (1.25, 0.54),
+        (1.5, 0.59),
+        (1.75, 0.63),
+        (2.0, 0.67)
+    ]
+
+    static let availableMultipliers = steps.map(\.multiplier)
 
     static func rate(forMultiplier multiplier: Float) -> Float {
-        let rate = AVSpeechUtteranceDefaultSpeechRate * multiplier
-        return min(max(rate, AVSpeechUtteranceMinimumSpeechRate), AVSpeechUtteranceMaximumSpeechRate)
+        steps.min { abs($0.multiplier - multiplier) < abs($1.multiplier - multiplier) }?.rate
+            ?? AVSpeechUtteranceDefaultSpeechRate
     }
 
-    /// Converts a rate saved under the old scale, where the raw engine rate
-    /// was stored and shown directly as "<rate>x", to the closest multiplier
-    /// on the new scale, so a stored speed survives the migration.
+    /// Older versions stored the raw engine rate. Picks the step that sounds closest to it.
     static func closestMultiplier(forLegacyRate legacyRate: Float) -> Float {
-        guard AVSpeechUtteranceDefaultSpeechRate > 0 else { return defaultMultiplier }
-        let actualMultiplier = legacyRate / AVSpeechUtteranceDefaultSpeechRate
-        return availableMultipliers.min { abs($0 - actualMultiplier) < abs($1 - actualMultiplier) } ?? defaultMultiplier
+        steps.min { abs($0.rate - legacyRate) < abs($1.rate - legacyRate) }?.multiplier ?? defaultMultiplier
     }
 
-    /// "%.2g" drops a digit on values with 3 significant figures, turning
-    /// 1.25 into "1.2" and 1.75 into "1.8"; 3 significant figures covers
-    /// every multiplier above.
+    /// Three significant digits, "%.2g" would turn 1.25 into "1.2".
     static func label(forMultiplier multiplier: Float) -> String {
         String(format: "%.3gx", multiplier)
     }

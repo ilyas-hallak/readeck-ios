@@ -2,10 +2,6 @@ import Testing
 import AVFoundation
 @testable import readeck
 
-/// Guards the mapping between the user-facing speed multiplier (1x = normal
-/// speaking speed) and the raw `AVSpeechUtterance.rate`, which are not the
-/// same scale: `AVSpeechUtteranceDefaultSpeechRate` (0.5) is normal speed,
-/// not 0.5x. See cb#55.
 @Suite("SpeechSpeed Tests")
 struct SpeechSpeedTests {
     @Test("1x maps to the engine's normal speech rate")
@@ -20,28 +16,16 @@ struct SpeechSpeedTests {
         #expect(Set(rates).count == rates.count)
     }
 
-    @Test("Engine rates stay within the min/max the API allows")
-    func ratesStayWithinEngineBounds() {
-        for multiplier in SpeechSpeed.availableMultipliers {
-            let rate = SpeechSpeed.rate(forMultiplier: multiplier)
-            #expect(rate >= AVSpeechUtteranceMinimumSpeechRate)
-            #expect(rate <= AVSpeechUtteranceMaximumSpeechRate)
-        }
+    @Test("The engine's scale is not linear, 2x stays well below the maximum rate")
+    func doubleSpeedIsNotTheMaximumRate() {
+        #expect(SpeechSpeed.rate(forMultiplier: 2.0) < 0.7)
     }
 
-    @Test("A legacy rate of 0.5 (the old default) migrates to 1x")
-    func legacyDefaultMigratesToNewDefault() {
-        #expect(SpeechSpeed.closestMultiplier(forLegacyRate: 0.5) == 1.0)
-    }
-
-    @Test("A legacy rate of 1.0 migrates to the closest available multiplier, 2x")
-    func legacyFastRateMigratesToClosestMultiplier() {
-        #expect(SpeechSpeed.closestMultiplier(forLegacyRate: 1.0) == 2.0)
-    }
-
-    @Test("A legacy rate of 0.25 migrates to the closest available multiplier, 0.75x")
-    func legacySlowRateMigratesToClosestMultiplier() {
-        #expect(SpeechSpeed.closestMultiplier(forLegacyRate: 0.25) == 0.75)
+    @Test("Every old speed migrates to the step that sounds closest", arguments: [
+        (Float(0.25), Float(0.75)), (0.5, 1.0), (0.75, 2.0), (1.0, 2.0), (1.25, 2.0)
+    ])
+    func legacyRateMigrates(legacyRate: Float, expected: Float) {
+        #expect(SpeechSpeed.closestMultiplier(forLegacyRate: legacyRate) == expected)
     }
 
     @Test("Every available multiplier gets a label that matches its value")

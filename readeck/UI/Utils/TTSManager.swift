@@ -171,9 +171,7 @@ final class TTSManager: NSObject, AVSpeechSynthesizerDelegate {
         if let savedMultiplier = defaults.value(forKey: "tts_speed_multiplier") as? Float {
             speedMultiplier = savedMultiplier
         } else if let legacyRate = defaults.value(forKey: "tts_rate") as? Float {
-            // Pre-fix installs stored the raw engine rate and showed it
-            // directly as "<rate>x". Map it to the closest real multiplier
-            // so the saved speed doesn't suddenly double after the update.
+            // Older versions stored the raw engine rate.
             speedMultiplier = SpeechSpeed.closestMultiplier(forLegacyRate: legacyRate)
             defaults.set(speedMultiplier, forKey: "tts_speed_multiplier")
             defaults.removeObject(forKey: "tts_rate")
