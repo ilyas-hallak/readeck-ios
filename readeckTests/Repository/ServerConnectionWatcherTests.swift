@@ -74,6 +74,62 @@ struct ServerConnectionWatcherTests {
         subscription.cancel()
     }
 
+    @Test("A slow server that still answers requests does not take the app offline")
+    func slowServerStaysOnline() async {
+        let networkMonitor = NetworkMonitorRepository()
+        let log = UnreachableLog()
+        let subscription = networkMonitor.isServerUnreachable.sink { log.append($0) }
+        let checks = Mutex(0)
+        let watcher = ServerConnectionWatcher(networkMonitor: networkMonitor, retryInterval: .milliseconds(20)) {
+            // The check runs into its timeout while the slow request is still answered.
+            try? await Task.sleep(for: .milliseconds(200))
+            checks.withLock { $0 += 1 }
+            return false
+        }
+
+        watcher.checkConnection()
+        watcher.reportAnswer()
+        await waitUntil { checks.withLock { $0 } == 1 }
+        try? await Task.sleep(for: .milliseconds(100))
+
+        #expect(log.all == [false])
+        subscription.cancel()
+    }
+
+    @Test("An answer brings the app back online without waiting for the next check")
+    func answerEndsOfflineMode() async {
+        let networkMonitor = NetworkMonitorRepository()
+        let log = UnreachableLog()
+        let subscription = networkMonitor.isServerUnreachable.sink { log.append($0) }
+        let watcher = ServerConnectionWatcher(networkMonitor: networkMonitor, retryInterval: .seconds(1)) { false }
+
+        watcher.checkConnection()
+        await waitUntil { log.all == [false, true] }
+        watcher.reportAnswer()
+
+        #expect(log.all == [false, true, false])
+        subscription.cancel()
+    }
+
+    @Test("Asks less and less often while the server stays away")
+    func checksBackOff() async {
+        let server = FakeServer(isAnswering: false)
+        let watcher = ServerConnectionWatcher(
+            networkMonitor: NetworkMonitorRepository(),
+            retryInterval: .milliseconds(20),
+            maxRetryInterval: .milliseconds(160)
+        ) {
+            server.check()
+        }
+
+        watcher.checkConnection()
+        try? await Task.sleep(for: .milliseconds(620))
+
+        // At 0, 20, 60, 140, 300, 460 and 620 ms. A fixed interval would make it about 30.
+        #expect((2...7).contains(server.checks))
+        server.setAnswering(true)
+    }
+
     @Test("Notices a second outage as well")
     func noticesSecondOutage() async {
         let server = FakeServer(isAnswering: true)

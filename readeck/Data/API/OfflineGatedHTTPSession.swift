@@ -11,27 +11,33 @@ import Synchronization
 /// cancels the requests that are still waiting when that starts. Callers then see the same
 /// `URLError` as on a real offline device, so the existing offline paths apply.
 ///
-/// It also reports requests that hang or fail to connect, see `ServerConnectionWatcher`.
+/// It also reports requests that hang or fail to connect, and those that got an answer,
+/// see `ServerConnectionWatcher`.
 final class OfflineGatedHTTPSession: HTTPSession {
     private struct InFlightRequest {
         let task: Task<(Data, URLResponse), Error>
-        let isSignedIn: Bool
+        let signedInHost: String?
     }
 
     private struct State {
         var isForcedOffline = false
         var isServerUnreachable = false
+        /// The server that stopped answering, or the current one as long as it answers.
+        var serverHost: String?
         var inFlight: [UUID: InFlightRequest] = [:]
 
-        /// Requests without a token belong to the login, maybe on another server.
+        /// Requests without a token or to another host belong to the login on a new server.
         /// An unreachable old server must not block them.
-        func isBlocked(isSignedIn: Bool) -> Bool {
-            isForcedOffline || (isServerUnreachable && isSignedIn)
+        func isBlocked(signedInHost: String?) -> Bool {
+            if isForcedOffline { return true }
+            guard isServerUnreachable, let signedInHost else { return false }
+            return serverHost == nil || serverHost == signedInHost
         }
     }
 
     private let base: HTTPSession
     private let slowRequestDelay: Duration
+    private let onAnswer: @Sendable () -> Void
     private let onConnectionProblem: @Sendable () -> Void
     private let state = Mutex(State())
     // Set once in init and only released with self.
@@ -42,10 +48,12 @@ final class OfflineGatedHTTPSession: HTTPSession {
         isForcedOffline: AnyPublisher<Bool, Never>,
         isServerUnreachable: AnyPublisher<Bool, Never> = Just(false).eraseToAnyPublisher(),
         slowRequestDelay: Duration = .seconds(5),
-        onConnectionProblem: @escaping @Sendable () -> Void = {}
+        onConnectionProblem: @escaping @Sendable () -> Void = {},
+        onAnswer: @escaping @Sendable () -> Void = {}
     ) {
         self.base = base
         self.slowRequestDelay = slowRequestDelay
+        self.onAnswer = onAnswer
         self.onConnectionProblem = onConnectionProblem
 
         isForcedOffline
@@ -58,27 +66,35 @@ final class OfflineGatedHTTPSession: HTTPSession {
 
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         let id = UUID()
-        let isSignedIn = request.value(forHTTPHeaderField: "Authorization") != nil
-        guard let task = startTask(for: request, id: id, isSignedIn: isSignedIn) else {
+        let signedInHost = signedInHost(of: request)
+        guard let task = startTask(for: request, id: id, signedInHost: signedInHost) else {
             throw URLError(.notConnectedToInternet)
         }
         defer { unregister(id: id) }
 
-        let slowRequestTimer = isSignedIn ? makeSlowRequestTimer() : nil
+        let slowRequestTimer = signedInHost == nil ? nil : makeSlowRequestTimer()
         defer { slowRequestTimer?.cancel() }
 
         do {
-            return try await withTaskCancellationHandler {
+            let answer = try await withTaskCancellationHandler {
                 try await task.value
             } onCancel: {
                 task.cancel()
             }
+            if signedInHost != nil { onAnswer() }
+            return answer
         } catch {
             // A request cut off by going offline reads like any other offline failure.
-            if state.withLock({ $0.isBlocked(isSignedIn: isSignedIn) }) { throw URLError(.notConnectedToInternet) }
-            if isSignedIn, error.isConnectionFailure { onConnectionProblem() }
+            if state.withLock({ $0.isBlocked(signedInHost: signedInHost) }) { throw URLError(.notConnectedToInternet) }
+            if signedInHost != nil, error.isConnectionFailure { onConnectionProblem() }
             throw error
         }
+    }
+
+    /// Nil for a request without a token.
+    private func signedInHost(of request: URLRequest) -> String? {
+        guard request.value(forHTTPHeaderField: "Authorization") != nil, let url = request.url else { return nil }
+        return "\(url.host() ?? ""):\(url.port ?? 0)"
     }
 
     private func makeSlowRequestTimer() -> Task<Void, Never> {
@@ -89,11 +105,12 @@ final class OfflineGatedHTTPSession: HTTPSession {
         }
     }
 
-    private func startTask(for request: URLRequest, id: UUID, isSignedIn: Bool) -> Task<(Data, URLResponse), Error>? {
+    private func startTask(for request: URLRequest, id: UUID, signedInHost: String?) -> Task<(Data, URLResponse), Error>? {
         state.withLock { state in
-            guard !state.isBlocked(isSignedIn: isSignedIn) else { return nil }
+            guard !state.isBlocked(signedInHost: signedInHost) else { return nil }
+            if let signedInHost, !state.isServerUnreachable { state.serverHost = signedInHost }
             let task = Task { [base] in try await base.data(for: request) }
-            state.inFlight[id] = InFlightRequest(task: task, isSignedIn: isSignedIn)
+            state.inFlight[id] = InFlightRequest(task: task, signedInHost: signedInHost)
             return task
         }
     }
@@ -105,7 +122,7 @@ final class OfflineGatedHTTPSession: HTTPSession {
     private func update(_ change: (inout State) -> Void) {
         let blocked = state.withLock { state in
             change(&state)
-            return state.inFlight.values.filter { state.isBlocked(isSignedIn: $0.isSignedIn) }
+            return state.inFlight.values.filter { state.isBlocked(signedInHost: $0.signedInHost) }
         }
         blocked.forEach { $0.task.cancel() }
     }

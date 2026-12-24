@@ -59,10 +59,10 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     private lazy var gatedHTTPSession: HTTPSession = OfflineGatedHTTPSession(
         base: httpSession,
         isForcedOffline: networkMonitorRepository.isForcedOffline,
-        isServerUnreachable: networkMonitorRepository.isServerUnreachable
-    ) { [serverConnectionWatcher] in
-        serverConnectionWatcher.checkConnection()
-    }
+        isServerUnreachable: networkMonitorRepository.isServerUnreachable,
+        onConnectionProblem: { [serverConnectionWatcher] in serverConnectionWatcher.checkConnection() },
+        onAnswer: { [serverConnectionWatcher] in serverConnectionWatcher.reportAnswer() }
+    )
     private lazy var serverConnectionWatcher = ServerConnectionWatcher(
         networkMonitor: networkMonitorRepository
     ) { [connectionCheckClient] in

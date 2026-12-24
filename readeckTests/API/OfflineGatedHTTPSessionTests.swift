@@ -83,10 +83,10 @@ struct OfflineGatedHTTPSessionTests {
             base: HangingHTTPSession(),
             isForcedOffline: Just(false).eraseToAnyPublisher(),
             isServerUnreachable: unreachable.eraseToAnyPublisher(),
-            slowRequestDelay: .milliseconds(20)
-        ) {
-            unreachable.send(true)
-        }
+            slowRequestDelay: .milliseconds(20),
+            onConnectionProblem: { unreachable.send(true) },
+            onAnswer: {}
+        )
 
         let start = ContinuousClock.now
         await #expect(throws: URLError(.notConnectedToInternet)) {
@@ -113,16 +113,40 @@ struct OfflineGatedHTTPSessionTests {
         #expect(base.requests.count == 1)
     }
 
+    @Test("An unreachable old server does not block the sign-in on a new one")
+    func unreachableServerDoesNotBlockAnotherHost() async throws {
+        nonisolated(unsafe) let unreachable = CurrentValueSubject<Bool, Never>(false)
+        let answers = Mutex(0)
+        let session = OfflineGatedHTTPSession(
+            base: MockHTTPSession(.json("{}")),
+            isForcedOffline: Just(false).eraseToAnyPublisher(),
+            isServerUnreachable: unreachable.eraseToAnyPublisher(),
+            onConnectionProblem: {},
+            onAnswer: { answers.withLock { $0 += 1 } }
+        )
+        _ = try await session.data(for: signedInRequest)
+        unreachable.send(true)
+
+        await #expect(throws: URLError(.notConnectedToInternet)) {
+            _ = try await session.data(for: signedInRequest)
+        }
+        var newServerRequest = signedInRequest
+        newServerRequest.url = URL(string: "https://new.example.org/api/profile")
+        _ = try await session.data(for: newServerRequest)
+
+        #expect(answers.withLock { $0 } == 2)
+    }
+
     @Test("Only a missing answer asks for a connection check, a quick answer does not")
     func quickAnswerNeedsNoCheck() async throws {
         let checks = Mutex(0)
         let session = OfflineGatedHTTPSession(
             base: MockHTTPSession(.json("{}", status: 503)),
             isForcedOffline: Just(false).eraseToAnyPublisher(),
-            slowRequestDelay: .milliseconds(50)
-        ) {
-            checks.withLock { $0 += 1 }
-        }
+            slowRequestDelay: .milliseconds(50),
+            onConnectionProblem: { checks.withLock { $0 += 1 } },
+            onAnswer: {}
+        )
 
         _ = try await session.data(for: signedInRequest)
         try await Task.sleep(for: .milliseconds(150))
