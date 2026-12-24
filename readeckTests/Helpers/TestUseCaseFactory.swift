@@ -7,6 +7,7 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockGetBookmarks = ConfigurableGetBookmarksUseCase()
     let mockUpdateBookmark = ConfigurableUpdateBookmarkUseCase()
     let mockDeleteBookmark = ConfigurableDeleteBookmarkUseCase()
+    let mockGetLabels = ConfigurableGetLabelsUseCase()
     let mockGetBookmark = ConfigurableGetBookmarkUseCase()
     let mockGetBookmarkArticle = ConfigurableGetBookmarkArticleUseCase()
     let mockLogin = ConfigurableLoginUseCase()
@@ -59,7 +60,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeSaveServerSettingsUseCase() -> PSaveServerSettingsUseCase { MockSaveServerSettingsUseCase() }
     func makeAddLabelsToBookmarkUseCase() -> PAddLabelsToBookmarkUseCase { MockAddLabelsToBookmarkUseCase() }
     func makeRemoveLabelsFromBookmarkUseCase() -> PRemoveLabelsFromBookmarkUseCase { MockRemoveLabelsFromBookmarkUseCase() }
-    func makeGetLabelsUseCase() -> PGetLabelsUseCase { MockGetLabelsUseCase() }
+    func makeGetLabelsUseCase() -> PGetLabelsUseCase { mockGetLabels }
     func makeCreateLabelUseCase() -> PCreateLabelUseCase { MockCreateLabelUseCase() }
     func makeSyncTagsUseCase() -> PSyncTagsUseCase { MockSyncTagsUseCase() }
     func makeAddTextToSpeechQueueUseCase() -> PAddTextToSpeechQueueUseCase { MockAddTextToSpeechQueueUseCase() }

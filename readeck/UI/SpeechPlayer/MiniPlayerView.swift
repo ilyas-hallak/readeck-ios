@@ -7,32 +7,13 @@ struct MiniPlayerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Progress bar at top
-            GeometryReader { geometry in
-                Rectangle()
-                    .fill(Color.accentColor)
-                    .frame(width: geometry.size.width * viewModel.articleProgress, height: 2)
-            }
-            .frame(height: 2)
+            MiniPlayerProgressBar(viewModel: viewModel)
 
             HStack(spacing: 12) {
-                // Article title
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.currentItem?.title ?? "")
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-
-                    if viewModel.queueCount > 1 {
-                        Text("\(viewModel.queueCount) \(String(localized: "articles in queue"))")
-                            .font(.caption2)
-                            .foregroundColor(.secondary)
-                    }
+                Button(action: onTap) {
+                    MiniPlayerTitle(viewModel: viewModel)
                 }
-                .contentShape(Rectangle())
-                .onTapGesture { onTap() }
-
-                Spacer()
+                .buttonStyle(.plain)
 
                 // Play/Pause
                 Button(action: {
@@ -62,5 +43,42 @@ struct MiniPlayerView: View {
             .padding(.vertical, 8)
         }
         .background(.ultraThinMaterial)
+    }
+}
+
+// The position changes with every spoken word. Reading it in views of their own keeps
+// the buttons from being rebuilt under a finger, which made them miss taps.
+
+private struct MiniPlayerProgressBar: View {
+    var viewModel: SpeechPlayerViewModel
+
+    var body: some View {
+        GeometryReader { geometry in
+            Rectangle()
+                .fill(Color.accentColor)
+                .frame(width: geometry.size.width * viewModel.articleProgress, height: 2)
+        }
+        .frame(height: 2)
+    }
+}
+
+private struct MiniPlayerTitle: View {
+    var viewModel: SpeechPlayerViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(viewModel.currentItem?.title ?? "")
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .lineLimit(1)
+
+            if viewModel.queueCount > 1 {
+                Text("\(viewModel.queueCount) \(String(localized: "articles in queue"))")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }

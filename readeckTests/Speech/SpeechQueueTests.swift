@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import AVFoundation
 @testable import readeck
 
 /// Exercises the queue transitions through the shared TTSManager callbacks,
@@ -87,6 +88,25 @@ struct SpeechQueueTests {
 
         #expect(queue.queueItems.map(\.id) == ["A", "B"])
         #expect(queue.currentItem?.id == "A")
+
+        queue.clear()
+    }
+
+    @Test("The end of a replaced utterance does not skip the article")
+    func replacedUtteranceDoesNotSkipTheArticle() {
+        let queue = SpeechQueue.shared
+        queue.clear()
+        queue.enqueue(makeItem(id: "A"))
+        queue.enqueue(makeItem(id: "B"))
+
+        // A speed change stops the running utterance and speaks the rest in a new one.
+        // The synthesizer reports the old one as finished.
+        TTSManager.shared.speechSynthesizer(
+            AVSpeechSynthesizer(),
+            didFinish: AVSpeechUtterance(string: "replaced")
+        )
+
+        #expect(queue.queueItems.map(\.id) == ["A", "B"])
 
         queue.clear()
     }

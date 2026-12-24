@@ -2,6 +2,7 @@ import Foundation
 
 protocol PGetLabelsUseCase: Sendable {
     func execute() async throws -> [BookmarkLabel]
+    func refresh() async throws -> [BookmarkLabel]
 }
 
 final class GetLabelsUseCase: PGetLabelsUseCase {
@@ -13,5 +14,9 @@ final class GetLabelsUseCase: PGetLabelsUseCase {
 
     func execute() async throws -> [BookmarkLabel] {
         try await labelsRepository.getLabels()
+    }
+
+    func refresh() async throws -> [BookmarkLabel] {
+        try await labelsRepository.refreshLabels()
     }
 }

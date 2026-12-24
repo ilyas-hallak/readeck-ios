@@ -136,4 +136,20 @@ struct LabelsRepositoryTests {
 
         #expect(labels.map(\.name) == ["swift"])
     }
+
+    @Test("refreshLabels includes a label the cache does not know yet")
+    func refreshLabelsIncludesNewLabel() async throws {
+        let (repository, api, _) = makeRepository()
+        try await repository.saveLabels([BookmarkLabelDto(name: "swift", count: 2, href: "/swift")])
+        api.getBookmarkLabelsHandler = {
+            [
+                BookmarkLabelDto(name: "swift", count: 2, href: "/swift"),
+                BookmarkLabelDto(name: "new", count: 1, href: "/new")
+            ]
+        }
+
+        let labels = try await repository.refreshLabels()
+
+        #expect(labels.map(\.name) == ["swift", "new"])
+    }
 }

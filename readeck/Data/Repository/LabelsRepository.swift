@@ -31,6 +31,11 @@ final class LabelsRepository: PLabelsRepository {
         return cachedLabels
     }
 
+    func refreshLabels() async throws -> [BookmarkLabel] {
+        try await saveLabels(await api.getBookmarkLabels())
+        return try await loadLabelsFromCoreData()
+    }
+
     private func loadLabelsFromCoreData() async throws -> [BookmarkLabel] {
         let backgroundContext = coreDataManager.newBackgroundContext()
 

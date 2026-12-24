@@ -215,7 +215,11 @@ final class BookmarksViewModel {
 
         do {
             Logger.viewModel.info("📱 Fetching cached bookmarks from use case...")
-            let cachedBookmarks = try await getCachedBookmarksUseCase.execute()
+            // Same order as online, the cache itself is ordered by download time.
+            let cachedBookmarks = try await getCachedBookmarksUseCase.execute().sorted(
+                by: appSettings?.bookmarkSortField ?? .created,
+                direction: appSettings?.bookmarkSortDirection ?? .descending
+            )
             Logger.viewModel.info("📱 Retrieved \(cachedBookmarks.count) cached bookmarks")
 
             if !cachedBookmarks.isEmpty {

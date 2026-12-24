@@ -18,13 +18,26 @@ final class LabelsViewModel {
     }
 
     func loadLabels() async {
-        isLoading = true
+        // Only the first load shows the spinner, later ones keep the list and its position.
+        isLoading = labels.isEmpty
         errorMessage = nil
         do {
             labels = try await getLabelsUseCase.execute()
-        } catch  {
+        } catch {
             errorMessage = "Error loading labels"
         }
         isLoading = false
+
+        await refreshFromServer()
+    }
+
+    private func refreshFromServer() async {
+        do {
+            labels = try await getLabelsUseCase.refresh()
+            errorMessage = nil
+        } catch {
+            // The cached labels stay on screen, e.g. while offline.
+            Logger.viewModel.warning("Could not refresh labels: \(error.localizedDescription)")
+        }
     }
 }

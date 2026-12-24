@@ -37,3 +37,30 @@ struct BookmarkListCursorTests {
         #expect(nextSelection(after: "a", in: ["a"]) == .clear)
     }
 }
+
+@Suite("Reader change after archiving or deleting")
+struct ReaderChangeTests {
+    private let ids = ["a", "b", "c"]
+
+    @Test("A list whose reader is closed or shows another article does nothing", arguments: [nil, "b"], [false, true])
+    func otherListsKeepTheirReader(openId: String?, wasDeleted: Bool) {
+        for mode in ArchiveAdvanceMode.allCases {
+            #expect(readerChange(afterMutating: "a", wasDeleted: wasDeleted, openId: openId, mode: mode, in: ids) == .keep)
+        }
+    }
+
+    @Test("The list with the open article follows the setting")
+    func openArticleFollowsSetting() {
+        #expect(readerChange(afterMutating: "a", wasDeleted: false, openId: "a", mode: .stay, in: ids) == .keep)
+        #expect(readerChange(afterMutating: "a", wasDeleted: false, openId: "a", mode: .returnToList, in: ids) == .close)
+        #expect(readerChange(afterMutating: "a", wasDeleted: false, openId: "a", mode: .nextArticle, in: ids) == .open("b"))
+        #expect(readerChange(afterMutating: "c", wasDeleted: false, openId: "c", mode: .nextArticle, in: ids) == .close)
+    }
+
+    @Test("A deleted article never stays open")
+    func deletedArticleCloses() {
+        #expect(readerChange(afterMutating: "a", wasDeleted: true, openId: "a", mode: .stay, in: ids) == .close)
+        #expect(readerChange(afterMutating: "x", wasDeleted: true, openId: "x", mode: .nextArticle, in: ids) == .close)
+        #expect(readerChange(afterMutating: "x", wasDeleted: false, openId: "x", mode: .nextArticle, in: ids) == .keep)
+    }
+}

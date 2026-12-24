@@ -35,36 +35,27 @@ struct BookmarksView: View {
 
     // MARK: After-archive / after-delete behaviour
 
-    /// Reacts to the currently-open article being archived or deleted, following
-    /// the user's "After Archiving" preference:
-    /// `.stay` keeps the article open, `.nextArticle` advances the reader to the
-    /// next item in the list, `.returnToList` dismisses the reader.
-    ///
-    /// When the article was *deleted* it no longer exists, so `.stay` and the
-    /// "unknown position" case fall back to closing the reader instead of sitting
-    /// on a gone article. For `.nextArticle` deletions the reader defers its own
-    /// dismissal to us, so this is the sole driver of the post-delete navigation.
+    /// Follows the "After Archiving" setting when the open article was archived or deleted.
+    /// For `.nextArticle` deletions the reader leaves its dismissal to this list.
     private func handleReaderMutation(of mutatedId: String, wasDeleted: Bool) {
-        switch appSettings.archiveAdvanceMode {
-        case .stay:
-            if wasDeleted { clearReaderSelection() }
-        case .returnToList:
+        let bookmarks = viewModel.bookmarks?.bookmarks ?? []
+        let change = readerChange(
+            afterMutating: mutatedId,
+            wasDeleted: wasDeleted,
+            openId: UIDevice.isPhone ? selectedBookmarkId : selectedBookmark?.id,
+            mode: appSettings.archiveAdvanceMode,
+            in: bookmarks.map(\.id)
+        )
+        switch change {
+        case .keep:
+            break
+        case .close:
             clearReaderSelection()
-        case .nextArticle:
-            let ids = viewModel.bookmarks?.bookmarks.map(\.id) ?? []
-            switch nextSelection(after: mutatedId, in: ids) {
-            case .next(let nextId):
-                if UIDevice.isPhone {
-                    selectedBookmarkId = nextId
-                } else {
-                    selectedBookmark = viewModel.bookmarks?.bookmarks.first { $0.id == nextId }
-                }
-            case .clear:
-                // Last article — dismiss the reader / clear the detail column.
-                clearReaderSelection()
-            case .noop:
-                // Position unknown (e.g. not in the current list): only close on delete.
-                if wasDeleted { clearReaderSelection() }
+        case .open(let nextId):
+            if UIDevice.isPhone {
+                selectedBookmarkId = nextId
+            } else {
+                selectedBookmark = bookmarks.first { $0.id == nextId }
             }
         }
     }
