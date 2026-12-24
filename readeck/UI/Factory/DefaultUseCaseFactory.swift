@@ -78,6 +78,13 @@ final class DefaultUseCaseFactory: UseCaseFactory {
         networkMonitorRepository: networkMonitorRepository,
         accountProvider: KeychainAccountProvider()
     )
+    // Shared, so the settings screen shows a sync started at launch and none runs twice.
+    private lazy var offlineCacheSyncUseCase: POfflineCacheSyncUseCase = OfflineCacheSyncUseCase(
+        offlineCacheRepository: offlineCacheRepository,
+        bookmarksRepository: bookmarksRepository,
+        settingsRepository: settingsRepository,
+        pendingChangesRepository: pendingBookmarkChangesRepository
+    )
     private lazy var summarizationRepository: PSummarizationRepository = SummarizationRepository()
     private let appBadgeService: PAppBadgeService = AppBadgeService()
 
@@ -194,12 +201,7 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase {
-        OfflineCacheSyncUseCase(
-            offlineCacheRepository: offlineCacheRepository,
-            bookmarksRepository: bookmarksRepository,
-            settingsRepository: settingsRepository,
-            pendingChangesRepository: pendingBookmarkChangesRepository
-        )
+        offlineCacheSyncUseCase
     }
 
     func makeSyncPendingBookmarkChangesUseCase() -> PSyncPendingBookmarkChangesUseCase {

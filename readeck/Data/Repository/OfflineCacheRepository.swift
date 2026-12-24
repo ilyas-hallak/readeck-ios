@@ -12,6 +12,10 @@ import Kingfisher
 final class OfflineCacheRepository: POfflineCacheRepository {
     // MARK: - Dependencies
 
+    /// Downloading stops below this, the device needs room for more than articles.
+    private static let minimumFreeBytes: Int64 = 500_000_000
+    private static let objectIDKey = "objectID"
+
     private let coreDataManager: CoreDataManager
     private let logger = Logger.sync
 
@@ -22,7 +26,7 @@ final class OfflineCacheRepository: POfflineCacheRepository {
     // MARK: - Cache Operations
 
     func cacheBookmarkWithMetadata(bookmark: Bookmark, html: String, saveImages: Bool) async throws {
-        if hasCachedArticle(id: bookmark.id) {
+        if try await cachedArticleIds().contains(bookmark.id) {
             logger.debug("Bookmark \(bookmark.id) is already cached, skipping")
             return
         }
@@ -102,36 +106,26 @@ final class OfflineCacheRepository: POfflineCacheRepository {
         }
     }
 
-    func hasCachedArticle(id: String) -> Bool {
-        getCachedArticle(id: id) != nil
+    func cachedArticleIds() async throws -> Set<String> {
+        let context = coreDataManager.newBackgroundContext()
+        return try await context.perform {
+            Set(try Self.fetchCachedArticles(["id"], in: context).compactMap { $0["id"] as? String })
+        }
     }
 
     func getCachedBookmarks() async throws -> [Bookmark] {
-        let context = coreDataManager.context
+        // A context of its own, so the main thread stays free and the rows are released afterwards.
+        let context = coreDataManager.newBackgroundContext()
         return try await context.perform {
-            let fetchRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
-            fetchRequest.predicate = NSPredicate(format: "htmlContent != nil")
+            let fetchRequest = Self.cachedArticlesRequest()
             fetchRequest.sortDescriptors = [NSSortDescriptor(key: "cachedDate", ascending: false)]
+            // The HTML holds the embedded images, up to several MB per article. Without this
+            // list every article would be read into memory just to show its title.
+            let attributes = NSEntityDescription.entity(forEntityName: "BookmarkEntity", in: context)?.attributesByName ?? [:]
+            fetchRequest.propertiesToFetch = attributes.keys.filter { $0 != "htmlContent" }
 
-            // First check total bookmarks. This count is purely diagnostic; if it
-            // fails the real fetch below throws, so try? is the right choice here.
-            let allRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
-            let totalCount = try? context.count(for: allRequest)
-            self.logger.info("📊 Total bookmarks in Core Data: \(totalCount ?? 0)")
-
-            let entities = try context.fetch(fetchRequest)
-            self.logger.info("📊 getCachedBookmarks: Found \(entities.count) bookmarks with htmlContent != nil")
-
-            if !entities.isEmpty {
-                // Log details of first cached bookmark
-                if let first = entities.first {
-                    self.logger.info("   First cached: id=\(first.id ?? "nil"), title=\(first.title ?? "nil"), cachedDate=\(first.cachedDate?.description ?? "nil")")
-                }
-            }
-
-            // Convert entities to Bookmark domain objects using mapper
-            let bookmarks = entities.compactMap { $0.toDomain() }
-            self.logger.info("📊 Successfully mapped \(bookmarks.count) bookmarks to domain objects")
+            let bookmarks = try context.fetch(fetchRequest).compactMap { $0.toDomain() }
+            self.logger.info("📊 Loaded \(bookmarks.count) cached bookmarks")
             return bookmarks
         }
     }
@@ -152,12 +146,11 @@ final class OfflineCacheRepository: POfflineCacheRepository {
     }
 
     func getCacheSize() -> String {
-        // Fetch and reduce on the context's queue; only value types escape.
-        let context = coreDataManager.context
+        let context = coreDataManager.newBackgroundContext()
         let totalBytes: Int64? = context.performAndWait {
             do {
-                let entities = try context.fetch(Self.cachedArticlesRequest())
-                return entities.reduce(0) { $0 + $1.cacheSize }
+                return try Self.fetchCachedArticles(["cacheSize"], in: context)
+                    .reduce(0) { $0 + ($1["cacheSize"] as? Int64 ?? 0) }
             } catch {
                 logger.error("Error calculating cache size: \(error.localizedDescription)")
                 return nil
@@ -169,112 +162,50 @@ final class OfflineCacheRepository: POfflineCacheRepository {
         return ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
     }
 
+    func hasFreeDiskSpace() -> Bool {
+        let values = try? URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let available = values?.volumeAvailableCapacityForImportantUsage else { return true }
+        return available > Self.minimumFreeBytes
+    }
+
     // MARK: - Cache Management
 
     func clearCache() async throws {
-        let context = coreDataManager.context
+        try await removeCachedArticles(notIn: [])
+    }
 
-        // Collect image URLs before clearing
-        let imageURLsToDelete = try await context.perform {
-            let entities = try context.fetch(Self.cachedArticlesRequest())
-            // swiftlint:disable:next discouraged_optional_collection
-            return entities.compactMap { entity -> [URL]? in
-                guard let imageURLsString = entity.imageURLs else { return nil }
-                return imageURLsString
-                    .split(separator: ",")
-                    .compactMap { URL(string: String($0)) }
-            }
-            .flatMap(\.self)
-        }
+    func removeCachedArticles(notIn ids: Set<String>) async throws {
+        let context = coreDataManager.newBackgroundContext()
 
-        // Clear Core Data cache
-        try await context.perform { [weak self] in
-            guard let self else { return }
+        let imageURLs: [URL] = try await context.perform {
+            var imageURLs: [URL] = []
+            let obsolete = try Self.fetchCachedArticles(["id", "imageURLs"], in: context)
+                .filter { !ids.contains($0["id"] as? String ?? "") }
 
-            let entities = try context.fetch(Self.cachedArticlesRequest())
-            for entity in entities {
+            for row in obsolete {
+                guard let objectID = row[Self.objectIDKey] as? NSManagedObjectID,
+                      let entity = context.object(with: objectID) as? BookmarkEntity else { continue }
+                imageURLs += (row["imageURLs"] as? String ?? "").split(separator: ",").compactMap { URL(string: String($0)) }
+
                 entity.htmlContent = nil
                 entity.cachedDate = nil
                 entity.lastAccessDate = nil
                 entity.imageURLs = nil
                 entity.cacheSize = 0
-            }
-
-            try context.save()
-            self.logger.info("Cleared cache for \(entities.count) articles")
-        }
-
-        // Clear Kingfisher cache for these images
-        logger.info("Clearing Kingfisher cache for \(imageURLsToDelete.count) images")
-        await withTaskGroup(of: Void.self) { group in
-            for url in imageURLsToDelete {
-                group.addTask {
-                    do {
-                        try await KingfisherManager.shared.cache.removeImage(forKey: url.cacheKey)
-                    } catch {
-                        Logger.sync.warning("Failed to remove cached image \(url.cacheKey): \(error.localizedDescription)")
-                    }
-                }
-            }
-        }
-        logger.info("✅ Kingfisher cache cleared for offline images")
-    }
-
-    func cleanupOldestCachedArticles(keepCount: Int) async throws {
-        let context = coreDataManager.context
-
-        // 1. Collect image URLs from articles that will be deleted
-        let imageURLsToDelete = try await context.perform {
-            let allEntities = try context.fetch(Self.cachedArticlesRequest(oldestFirst: true))
-            if allEntities.count > keepCount {
-                let entitiesToDelete = allEntities.prefix(allEntities.count - keepCount)
-                // swiftlint:disable:next discouraged_optional_collection
-                return entitiesToDelete.compactMap { entity -> [URL]? in
-                    guard let imageURLsString = entity.imageURLs else { return nil }
-                    return imageURLsString
-                        .split(separator: ",")
-                        .compactMap { URL(string: String($0)) }
-                }
-                .flatMap(\.self)
-            }
-            return []
-        }
-
-        // 2. Clear Core Data cache
-        try await context.perform { [weak self] in
-            guard let self else { return }
-
-            let allEntities = try context.fetch(Self.cachedArticlesRequest(oldestFirst: true))
-
-            // Delete oldest articles if we exceed keepCount
-            if allEntities.count > keepCount {
-                let entitiesToDelete = allEntities.prefix(allEntities.count - keepCount)
-                for entity in entitiesToDelete {
-                    entity.htmlContent = nil
-                    entity.cachedDate = nil
-                    entity.lastAccessDate = nil
-                    entity.imageURLs = nil
-                    entity.cacheSize = 0
-                }
-
+                // One at a time, so the old HTML of all articles is never in memory together.
                 try context.save()
-                self.logger.info("Cleaned up \(entitiesToDelete.count) oldest cached articles (keeping \(keepCount))")
+                context.refresh(entity, mergeChanges: false)
             }
+
+            self.logger.info("Removed \(obsolete.count) cached articles")
+            return imageURLs
         }
 
-        // 3. Clear Kingfisher cache for deleted images
-        if !imageURLsToDelete.isEmpty {
-            logger.info("Clearing Kingfisher cache for \(imageURLsToDelete.count) images from cleanup")
-            await withTaskGroup(of: Void.self) { group in
-                for url in imageURLsToDelete {
-                    group.addTask {
-                        do {
-                            try await KingfisherManager.shared.cache.removeImage(forKey: url.cacheKey)
-                        } catch {
-                            Logger.sync.warning("Failed to remove cached image \(url.cacheKey): \(error.localizedDescription)")
-                        }
-                    }
-                }
+        for url in imageURLs {
+            do {
+                try await KingfisherManager.shared.cache.removeImage(forKey: url.cacheKey)
+            } catch {
+                logger.warning("Failed to remove cached image \(url.cacheKey): \(error.localizedDescription)")
             }
         }
     }
@@ -282,17 +213,29 @@ final class OfflineCacheRepository: POfflineCacheRepository {
     // MARK: - Private Helper Methods
 
     /// Fetch requests are not Sendable, so each context block builds its own.
-    private static func cachedArticlesRequest(oldestFirst: Bool = false) -> NSFetchRequest<BookmarkEntity> {
+    private static func cachedArticlesRequest() -> NSFetchRequest<BookmarkEntity> {
         let fetchRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
         fetchRequest.predicate = NSPredicate(format: "htmlContent != nil")
-        if oldestFirst {
-            fetchRequest.sortDescriptors = [NSSortDescriptor(key: "cachedDate", ascending: true)]
-        }
         return fetchRequest
     }
 
+    /// Reads single columns of the cached articles, without loading their HTML.
+    private static func fetchCachedArticles(_ properties: [String], in context: NSManagedObjectContext) throws -> [[String: Any]] {
+        let objectID = NSExpressionDescription()
+        objectID.name = objectIDKey
+        objectID.expression = NSExpression.expressionForEvaluatedObject()
+        objectID.expressionResultType = .objectIDAttributeType
+
+        let request = NSFetchRequest<NSDictionary>(entityName: "BookmarkEntity")
+        request.predicate = NSPredicate(format: "htmlContent != nil")
+        request.resultType = .dictionaryResultType
+        request.propertiesToFetch = properties + [objectID]
+        return try context.fetch(request).compactMap { $0 as? [String: Any] }
+    }
+
     private func saveBookmarkToCache(bookmark: Bookmark, html: String, saveImages: Bool) async throws {
-        let context = coreDataManager.context
+        // Not the view context: saving several MB per article would block the main thread.
+        let context = coreDataManager.newBackgroundContext()
 
         try await context.perform { [weak self] in
             guard let self else { return }
@@ -303,14 +246,6 @@ final class OfflineCacheRepository: POfflineCacheRepository {
 
             try context.save()
             self.logger.info("💾 Saved bookmark \(bookmark.id) to Core Data with HTML (\(html.utf8.count) bytes)")
-
-            // Verify it was saved. The save above already succeeded (or threw), so
-            // this count is only a diagnostic log; try? keeps it non-fatal.
-            let verifyRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
-            verifyRequest.predicate = NSPredicate(format: "id == %@ AND htmlContent != nil", bookmark.id)
-            if let count = try? context.count(for: verifyRequest) {
-                self.logger.info("✅ Verification: \(count) bookmark(s) with id '\(bookmark.id)' found in Core Data after save")
-            }
         }
     }
 
@@ -429,14 +364,14 @@ final class OfflineCacheRepository: POfflineCacheRepository {
             let dataURI = "data:image/jpeg;base64,\(base64String)"
 
             // Replace URL with Base64 data URI
-            let beforeLength = modifiedHTML.count
+            let beforeLength = modifiedHTML.utf8.count
             modifiedHTML = modifiedHTML.replacingOccurrences(of: imageURL, with: dataURI)
-            let afterLength = modifiedHTML.count
+            let afterLength = modifiedHTML.utf8.count
 
             if afterLength > beforeLength {
                 logger.debug("✅ Embedded image \(index + 1) as Base64: \(imageURL)")
-                logger.debug("   Size: \(imageData.count) bytes, Base64: \(base64String.count) chars")
-                logger.debug("   HTML grew by: \(afterLength - beforeLength) chars")
+                logger.debug("   Size: \(imageData.count) bytes, Base64: \(base64String.utf8.count) bytes")
+                logger.debug("   HTML grew by: \(afterLength - beforeLength) bytes")
                 successCount += 1
             } else {
                 logger.warning("⚠️ Image URL found but not replaced in HTML: \(imageURL)")

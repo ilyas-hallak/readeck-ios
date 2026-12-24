@@ -21,20 +21,40 @@ protocol POfflineCacheSyncUseCase: Sendable {
     func getCacheSize() -> String
 }
 
+enum OfflineSyncError: LocalizedError {
+    case diskFull
+    case connectionLost
+    case sessionExpired
+    case noLongerWanted
+
+    var errorDescription: String? {
+        switch self {
+        case .diskFull: "Not enough storage, sync stopped".localized
+        case .connectionLost: "Connection lost, sync stopped".localized
+        case .sessionExpired, .noLongerWanted: nil
+        }
+    }
+}
+
 // MARK: - Implementation
 
 /// Orchestrates offline article caching with retry logic and progress reporting
 /// - Downloads unread bookmarks based on user settings
 /// - Prefetches images if enabled
 /// - Implements retry logic for temporary server errors (502, 503, 504)
-/// - Cleans up old cached articles (FIFO) to respect maxArticles limit
+/// - Removes cached articles that are read, archived or beyond the limit
 final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
+    private static let maxPageSize = 100
+    private static let maxRetries = 2
+    private static let maxConnectionErrors = 3
+
     // MARK: - Dependencies
 
     private let offlineCacheRepository: POfflineCacheRepository
     private let bookmarksRepository: PBookmarksRepository
     private let settingsRepository: PSettingsRepository
     private let pendingChangesRepository: PPendingBookmarkChangesRepository
+    private let retryDelay: Duration
 
     // MARK: - Published State
 
@@ -55,141 +75,62 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
         offlineCacheRepository: POfflineCacheRepository,
         bookmarksRepository: PBookmarksRepository,
         settingsRepository: PSettingsRepository,
-        pendingChangesRepository: PPendingBookmarkChangesRepository
+        pendingChangesRepository: PPendingBookmarkChangesRepository,
+        retryDelay: Duration = .seconds(2)
     ) {
         self.offlineCacheRepository = offlineCacheRepository
         self.bookmarksRepository = bookmarksRepository
         self.settingsRepository = settingsRepository
         self.pendingChangesRepository = pendingChangesRepository
+        self.retryDelay = retryDelay
     }
 
     // MARK: - Public Methods
 
-    /// Syncs offline articles based on provided settings
-    /// - Fetches unread bookmarks from API
-    /// - Caches article HTML and optionally images
-    /// - Implements retry logic for temporary failures
-    /// - Updates last sync date in settings
+    /// Downloads the unread articles that are not cached yet, newest first, and removes the
+    /// ones that are no longer wanted. An interrupted sync continues where it stopped.
     @MainActor
     func syncOfflineArticles(settings: OfflineSettings) async {
         guard settings.enabled else {
             Logger.sync.info("Offline sync skipped: disabled in settings")
             return
         }
+        guard !_isSyncingSubject.value else {
+            Logger.sync.info("Offline sync skipped: already running")
+            return
+        }
 
         _isSyncingSubject.send(true)
-        Logger.sync.info("🔄 Starting offline sync (max: \(settings.maxUnreadArticlesInt) articles, images: \(settings.saveImages))")
+        Logger.sync.info("🔄 Starting offline sync (max: \(settings.articleLimit?.description ?? "all") articles, images: \(settings.saveImages))")
 
         do {
-            // Fetch unread bookmarks from API
-            let page = try await bookmarksRepository.fetchBookmarks(
-                state: .unread,
-                limit: settings.maxUnreadArticlesInt,
-                offset: 0,
-                search: nil,
-                type: nil,
-                tag: nil,
-                sort: nil
-            )
-
-            // Overlay pending offline changes so an article archived (or still unread
-            // after a reset) offline is cached (or skipped) according to its local state.
-            let pendingChanges = await pendingChangesRepository.pendingChanges()
-            let current = page.applying(pendingChanges)
-            await pendingChangesRepository.refreshCache(with: current.bookmarks)
-            let bookmarks = current.filtered(by: .unread).bookmarks
+            let bookmarks = try await fetchUnreadBookmarks(limit: settings.articleLimit)
             Logger.sync.info("📚 Fetched \(bookmarks.count) unread bookmarks")
 
-            var successCount = 0
-            var skippedCount = 0
-            var errorCount = 0
-            var retryCount = 0
-
-            // Process each bookmark
-            for (index, bookmark) in bookmarks.enumerated() {
-                let progress = "\(index + 1)/\(bookmarks.count)"
-
-                // Check cache status
-                if offlineCacheRepository.hasCachedArticle(id: bookmark.id) {
-                    Logger.sync.debug("⏭️ Skipping '\(bookmark.title)' (already cached)")
-                    skippedCount += 1
-                    _syncProgressSubject.send("⏭️ Article \(progress) already cached...")
-                    continue
-                }
-
-                // Update progress
-                let imagesSuffix = settings.saveImages ? " + images" : ""
-                _syncProgressSubject.send("📥 Article \(progress)\(imagesSuffix)...")
-                Logger.sync.info("📥 Caching '\(bookmark.title)'")
-
-                // Retry logic for temporary server errors
-                var lastError: Error?
-                let maxRetries = 2
-
-                for attempt in 0...maxRetries {
-                    do {
-                        if attempt > 0 {
-                            let delay = Double(attempt) * 2.0 // 2s, 4s backoff
-                            Logger.sync.info("⏳ Retry \(attempt)/\(maxRetries) after \(delay)s delay...")
-                            try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-                            retryCount += 1
-                        }
-
-                        // Fetch article HTML from API
-                        let html = try await bookmarksRepository.fetchBookmarkArticle(id: bookmark.id)
-
-                        // Cache with metadata
-                        try await offlineCacheRepository.cacheBookmarkWithMetadata(
-                            bookmark: bookmark,
-                            html: html,
-                            saveImages: settings.saveImages
-                        )
-
-                        successCount += 1
-                        Logger.sync.info("✅ Cached '\(bookmark.title)'\(attempt > 0 ? " (after \(attempt) retries)" : "")")
-                        lastError = nil
-                        break // Success - exit retry loop
-
-                    } catch {
-                        lastError = error
-
-                        // Check if error is retryable
-                        let shouldRetry = isRetryableError(error)
-
-                        if !shouldRetry || attempt == maxRetries {
-                            // Log final error
-                            logCacheError(error: error, bookmark: bookmark, attempt: attempt)
-                            errorCount += 1
-                            break // Give up
-                        }
-                        Logger.sync.warning("⚠️ Temporary error, will retry: \(error.localizedDescription)")
-                    }
-                }
-            }
-
-            // Cleanup old articles (FIFO)
-            try await offlineCacheRepository.cleanupOldestCachedArticles(keepCount: settings.maxUnreadArticlesInt)
+            // First, so there is room for the new ones.
+            try await offlineCacheRepository.removeCachedArticles(notIn: Set(bookmarks.map(\.id)))
+            let statusMessage = try await cacheArticles(of: bookmarks, settings: settings)
 
             // Enforce the configured image-cache size limit after prefetching
             // article images, so the image cache stays within the maximum (#44).
             try? await settingsRepository.applyCacheSizeLimit()
 
-            // Update last sync date in settings
-            var updatedSettings = settings
+            var updatedSettings = try await settingsRepository.loadOfflineSettings()
             updatedSettings.lastSyncDate = Date()
             try await settingsRepository.saveOfflineSettings(updatedSettings)
 
-            // Final status
-            let statusMessage = "✅ Synced: \(successCount), Skipped: \(skippedCount), Errors: \(errorCount)\(retryCount > 0 ? ", Retries: \(retryCount)" : "")"
             Logger.sync.info(statusMessage)
             _syncProgressSubject.send(statusMessage)
 
             // Clear progress message after 3 seconds
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             _syncProgressSubject.send(nil)
+        } catch OfflineSyncError.sessionExpired, OfflineSyncError.noLongerWanted {
+            Logger.sync.info("Offline sync stopped: signed out or settings changed")
+            _syncProgressSubject.send(nil)
         } catch {
             Logger.sync.error("❌ Offline sync failed: \(error.localizedDescription)")
-            _syncProgressSubject.send("❌ Sync failed")
+            _syncProgressSubject.send(error is OfflineSyncError ? "❌ \(error.localizedDescription)" : "❌ Sync failed")
 
             // Clear error message after 5 seconds
             try? await Task.sleep(nanoseconds: 5_000_000_000)
@@ -208,6 +149,98 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     }
 
     // MARK: - Private Helper Methods
+
+    /// The server returns at most 100 bookmarks per request, so more are loaded page by page.
+    private func fetchUnreadBookmarks(limit: Int?) async throws -> [Bookmark] {
+        var bookmarks: [Bookmark] = []
+        var seenIds = Set<String>()
+        var offset = 0
+
+        while offset < limit ?? .max {
+            let pageSize = min(Self.maxPageSize, (limit ?? .max) - offset)
+            let page = try await bookmarksRepository.fetchBookmarks(
+                state: .unread,
+                limit: pageSize,
+                offset: offset,
+                search: nil,
+                type: nil,
+                tag: nil,
+                sort: nil
+            )
+            // Bookmarks added meanwhile shift the pages, so one can show up twice.
+            bookmarks += page.bookmarks.filter { seenIds.insert($0.id).inserted }
+            offset += pageSize
+            if page.bookmarks.count < pageSize { break }
+        }
+
+        // Overlay pending offline changes so an article archived (or still unread
+        // after a reset) offline is cached (or skipped) according to its local state.
+        let pendingChanges = await pendingChangesRepository.pendingChanges()
+        let current = bookmarks.map { pendingChanges[$0.id]?.applied(to: $0) ?? $0 }
+        await pendingChangesRepository.refreshCache(with: current)
+        return current.filter { !$0.isArchived }
+    }
+
+    /// Returns the status message for the finished sync.
+    private func cacheArticles(of bookmarks: [Bookmark], settings: OfflineSettings) async throws -> String {
+        let cachedIds = try await offlineCacheRepository.cachedArticleIds()
+        let missing = bookmarks.filter { !cachedIds.contains($0.id) }
+        var errorCount = 0
+        var connectionErrorsInARow = 0
+
+        for (index, bookmark) in missing.enumerated() {
+            guard try await isStillWanted(settings) else { throw OfflineSyncError.noLongerWanted }
+            guard offlineCacheRepository.hasFreeDiskSpace() else { throw OfflineSyncError.diskFull }
+            _syncProgressSubject.send("📥 Article \(index + 1)/\(missing.count)\(settings.saveImages ? " + images" : "")...")
+
+            do {
+                try await cacheArticle(of: bookmark, saveImages: settings.saveImages)
+                connectionErrorsInARow = 0
+            } catch {
+                if case APIError.serverError(401) = error { throw OfflineSyncError.sessionExpired }
+                errorCount += 1
+                connectionErrorsInARow = isServerGone(error) ? connectionErrorsInARow + 1 : 0
+                // One article may time out, several in a row mean the server is gone.
+                guard connectionErrorsInARow < Self.maxConnectionErrors else { throw OfflineSyncError.connectionLost }
+            }
+        }
+
+        return "✅ Synced: \(missing.count - errorCount), Skipped: \(bookmarks.count - missing.count), Errors: \(errorCount)"
+    }
+
+    /// A large sync can run for an hour, so a sign-out or changed settings have to end it.
+    private func isStillWanted(_ settings: OfflineSettings) async throws -> Bool {
+        guard settingsRepository.hasFinishedSetup else { return false }
+        let current = try await settingsRepository.loadOfflineSettings()
+        return current.enabled
+            && current.maxUnreadArticles == settings.maxUnreadArticles
+            && current.saveImages == settings.saveImages
+    }
+
+    private func cacheArticle(of bookmark: Bookmark, saveImages: Bool) async throws {
+        for attempt in 0...Self.maxRetries {
+            do {
+                if attempt > 0 {
+                    try await Task.sleep(for: retryDelay * attempt)
+                }
+                let html = try await bookmarksRepository.fetchBookmarkArticle(id: bookmark.id)
+                try await offlineCacheRepository.cacheBookmarkWithMetadata(bookmark: bookmark, html: html, saveImages: saveImages)
+                return
+            } catch {
+                guard isRetryableError(error), attempt < Self.maxRetries else {
+                    logCacheError(error: error, bookmark: bookmark, attempt: attempt)
+                    throw error
+                }
+                Logger.sync.warning("⚠️ Temporary error, will retry: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// No answer at all, or a proxy that can't reach Readeck.
+    private func isServerGone(_ error: Error) -> Bool {
+        if case APIError.serverError(502...504) = error { return true }
+        return error is URLError
+    }
 
     /// Determines if an error is temporary and should be retried
     /// - Retries on: 502 Bad Gateway, 503 Service Unavailable, 504 Gateway Timeout

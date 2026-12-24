@@ -180,7 +180,10 @@
 "Offline Reading" = "Offline Reading";
 "Automatically download articles for offline use." = "Automatically download articles for offline use.";
 "Maximum Articles" = "Maximum Articles";
-"Max. Articles Offline" = "Max. Articles Offline";
+"Not enough storage, sync stopped" = "Not enough storage, sync stopped";
+"Connection lost, sync stopped" = "Connection lost, sync stopped";
+"All unread" = "All unread";
+"The first sync of many articles takes a while and needs storage, especially with images." = "The first sync of many articles takes a while and needs storage, especially with images.";
 "Save Images" = "Save Images";
 "Also download images for offline use." = "Also download images for offline use.";
 "Sync Now" = "Sync Now";

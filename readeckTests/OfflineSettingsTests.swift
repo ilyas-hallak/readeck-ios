@@ -182,4 +182,18 @@ struct OfflineSettingsTests {
         settings.maxUnreadArticles = 0.1
         #expect(settings.maxUnreadArticlesInt == 0)
     }
+
+    @Test("Unlimited has no article limit, everything else keeps its number")
+    func articleLimit() {
+        #expect(OfflineSettings(maxUnreadArticles: OfflineSettings.unlimited).articleLimit == nil)
+        #expect(OfflineSettings(maxUnreadArticles: 250).articleLimit == 250)
+        #expect(OfflineSettings(maxUnreadArticles: 0).articleLimit == 0)
+    }
+
+    @Test("A limit saved by an older version stays selectable")
+    func oldLimitStaysSelectable() {
+        #expect(OfflineSettings(maxUnreadArticles: 70).availableLimits == [10, 20, 50, 70, 100, 250, 500, 1000, -1])
+        #expect(OfflineSettings(maxUnreadArticles: 20).availableLimits == [10, 20, 50, 100, 250, 500, 1000, -1])
+        #expect(OfflineSettings(maxUnreadArticles: -1).availableLimits == [10, 20, 50, 100, 250, 500, 1000, -1])
+    }
 }

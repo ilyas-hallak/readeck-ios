@@ -10,7 +10,7 @@ import Foundation
 protocol POfflineCacheRepository: Sendable {
     // Cache operations
     func cacheBookmarkWithMetadata(bookmark: Bookmark, html: String, saveImages: Bool) async throws
-    func hasCachedArticle(id: String) -> Bool
+    func cachedArticleIds() async throws -> Set<String>
     func getCachedArticle(id: String) -> String?
     func getCachedBookmarkDetail(id: String) -> BookmarkDetail?
     func getCachedBookmarks() async throws -> [Bookmark]
@@ -21,5 +21,7 @@ protocol POfflineCacheRepository: Sendable {
 
     // Cache management
     func clearCache() async throws
-    func cleanupOldestCachedArticles(keepCount: Int) async throws
+    /// Removes every cached article that is not in `ids`.
+    func removeCachedArticles(notIn ids: Set<String>) async throws
+    func hasFreeDiskSpace() -> Bool
 }
