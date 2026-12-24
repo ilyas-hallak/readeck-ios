@@ -87,37 +87,27 @@ final class CoreDataManager: Sendable {
         }
     }
 
+    /// Deletes all local data and leaves an empty store behind, so the app can keep running.
     func resetDatabase() throws {
         Self.logger.warning("⚠️ Resetting Core Data database - ALL DATA WILL BE DELETED")
 
-        guard let store = persistentContainer.persistentStoreCoordinator.persistentStores.first else {
+        let coordinator = persistentContainer.persistentStoreCoordinator
+        guard let store = coordinator.persistentStores.first, let storeURL = store.url else {
             throw NSError(domain: "CoreDataManager", code: -1, userInfo: [NSLocalizedDescriptionKey: "No persistent store found"])
         }
+        let type = NSPersistentStore.StoreType(rawValue: store.type)
+        let options = store.options
 
-        guard let storeURL = store.url else {
-            throw NSError(domain: "CoreDataManager", code: -2, userInfo: [NSLocalizedDescriptionKey: "Store URL not found"])
+        // Objects of the old store must not be used once it is gone.
+        context.performAndWait { context.reset() }
+
+        try coordinator.performAndWait {
+            try coordinator.remove(store)
+            try coordinator.destroyPersistentStore(at: storeURL, type: type)
+            _ = try coordinator.addPersistentStore(type: type, at: storeURL, options: options)
         }
 
-        // Remove the persistent store
-        try persistentContainer.persistentStoreCoordinator.remove(store)
-
-        // Delete the store files
-        try FileManager.default.removeItem(at: storeURL)
-
-        // Also delete related files (-wal, -shm). These may legitimately not
-        // exist (e.g. checkpointed WAL), so only log unexpected removal failures.
-        let walURL = storeURL.deletingPathExtension().appendingPathExtension("sqlite-wal")
-        let shmURL = storeURL.deletingPathExtension().appendingPathExtension("sqlite-shm")
-
-        for auxURL in [walURL, shmURL] where FileManager.default.fileExists(atPath: auxURL.path) {
-            do {
-                try FileManager.default.removeItem(at: auxURL)
-            } catch {
-                Self.logger.warning("Failed to remove Core Data auxiliary file \(auxURL.lastPathComponent): \(error.localizedDescription)")
-            }
-        }
-
-        Self.logger.info("Core Data database files deleted successfully")
+        Self.logger.info("Core Data database reset successfully")
     }
 
     private static func setupInMemoryStore(container: NSPersistentContainer) {

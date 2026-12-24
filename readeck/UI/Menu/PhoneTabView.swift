@@ -130,6 +130,7 @@ struct PhoneTabView: View {
                     NavigationStack {
                         VStack(spacing: 0) {
                             moreTabContent
+                                .searchActionPresentations(searchViewModel)
                             moreTabsFooter
                         }
                         .searchable(text: $searchViewModel.searchQuery, isPresented: searchPresentedBinding, prompt: "Search bookmarks...")
@@ -167,6 +168,7 @@ struct PhoneTabView: View {
                             .padding([.horizontal, .top])
 
                             moreTabContent
+                                .searchActionPresentations(searchViewModel)
                             moreTabsFooter
                         }
                         .navigationTitle("More")
@@ -243,12 +245,18 @@ struct PhoneTabView: View {
                         EmptyView()
                     }
                     .opacity(0)
+                    .disabled(searchViewModel.pendingDeletes[bookmark.id] != nil)
 
                     BookmarkCardView(
                         bookmark: bookmark,
                         currentState: .all,
                         layout: cardLayoutStyle,
-                        onSwipeAction: { _, _ in },
+                        pendingDelete: searchViewModel.pendingDeletes[bookmark.id],
+                        swipeActionConfig: appSettings.swipeActionConfig,
+                        onSwipeAction: { action, bookmark in
+                            searchViewModel.handleSwipeAction(action, bookmark: bookmark, urlOpener: appSettings.urlOpener)
+                        },
+                        onUndoDelete: { searchViewModel.undoDelete(bookmarkId: $0) },
                         onPlayNext: appSettings.enableTTS ? { bookmark in
                             SpeechQueue.shared.insertAfterCurrent(bookmark.toSpeechQueueItem())
                         } : nil

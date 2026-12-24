@@ -114,13 +114,12 @@ struct PadSidebarView: View {
                         BookmarksView(state: .all, type: [.photo], selectedBookmark: $selectedBookmark)
                     case .tags:
                         NavigationStack {
+                            // The destination has to be inside the stack. Outside it, the split view
+                            // pushes the tag's list over the reader and opened articles stay hidden.
                             LabelsView(selectedTag: $selectedTag)
-                        }
-                        .navigationDestination(item: $selectedTag) { label in
-                            BookmarksView(state: .all, type: [], selectedBookmark: $selectedBookmark, tag: label.name)
-                                .navigationTitle("\(label.name) (\(label.count))")
-                                .onDisappear {
-                                    selectedTag = nil
+                                .navigationDestination(item: $selectedTag) { label in
+                                    BookmarksView(state: .all, type: [], selectedBookmark: $selectedBookmark, tag: label.name)
+                                        .navigationTitle("\(label.name) (\(label.count))")
                                 }
                         }
                     }

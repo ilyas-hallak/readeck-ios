@@ -106,6 +106,8 @@ struct BookmarkCardView: View {
                             onUndoDelete?(bookmark.id)
                         }
                         .accessibilityAddTraits(.isButton)
+                        .opacity(pendingDelete.isDeleting ? 0 : 1)
+                        .disabled(pendingDelete.isDeleting)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -168,7 +170,9 @@ struct BookmarkCardView: View {
             .accessibilityIdentifier(AccessibilityID.SwipeActionButton.id(.favorite))
 
         case .delete:
-            Button(role: .destructive) {
+            // No destructive role: List would animate the row out at once and crash,
+            // because the row stays in the data until the undo time is over.
+            Button {
                 onSwipeAction(.delete, bookmark)
             } label: {
                 Label("Delete", systemImage: "trash")
