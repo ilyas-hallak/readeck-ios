@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Readeck iOS application includes a comprehensive offline reading feature that allows users to cache bookmarks and articles for reading without an internet connection. This feature implements automated synchronization, intelligent image caching, and FIFO-based cache management.
+The Readeck iOS application includes a comprehensive offline reading feature that allows users to cache bookmarks and articles for reading without an internet connection. This feature implements automated synchronization, intelligent image caching, and automatic cleanup of articles that are no longer unread.
 
 ## Architecture Overview
 
@@ -40,7 +40,7 @@ Configuration for offline caching behavior (stored in UserDefaults):
 ```swift
 struct OfflineSettings: Codable {
     var enabled: Bool = true               // Feature enabled/disabled
-    var maxUnreadArticles: Double = 20     // Max cached articles (0-100)
+    var maxUnreadArticles: Double = 20     // Max cached articles, -1 = all unread
     var saveImages: Bool = false           // Cache images in articles
     var lastSyncDate: Date?                // Last successful sync timestamp
     
@@ -76,7 +76,7 @@ Main orchestrator for the offline sync process:
 - Persist to CoreData
 - Implement retry logic for temporary errors
 - Publish sync progress updates
-- Clean up old cached articles (FIFO)
+- Remove cached articles that are no longer unread or beyond the limit
 
 **Retry Logic:**
 - Retryable errors: HTTP 502, 503, 504 (temporary server issues)
@@ -120,7 +120,7 @@ Manages all offline cache operations:
 
 **Cache Management:**
 - `clearCache()` - Remove all cached articles and images
-- `cleanupOldestCachedArticles()` - FIFO cleanup when cache exceeds limit
+- `removeCachedArticles(notIn:)` - Drops articles that are no longer unread or beyond the limit
 - `getCachedArticlesCount()` - Number of cached articles
 - `getCacheSize()` - Total cache size in bytes
 
@@ -225,7 +225,7 @@ Read cached article content:
 │  │
 │  └─ Persist to CoreData with timestamp
 │
-├─ Cleanup old articles (FIFO when max exceeded)
+├─ Cleanup articles that are no longer wanted
 ├─ Update lastSyncDate
 │
 └─ Publish completion/error status
@@ -249,9 +249,9 @@ Read cached article content:
 6. Images loaded from Kingfisher cache (`.onlyFromCache` mode)
 
 ### Removing from Cache
-**Automatic (FIFO Cleanup):**
-- When cached articles exceed `maxCachedArticles` (default: 20)
-- Oldest articles deleted first
+**Automatic (on every sync):**
+- Articles that are read, archived or deleted on the server
+- Articles beyond the chosen limit, the newest unread ones stay
 - Associated images also removed from Kingfisher
 
 **Manual:**
@@ -295,7 +295,7 @@ KFImage(url)
 ```
 
 ### Cache Limits
-- **Max cached articles:** 20 (configurable via `maxUnreadArticles` slider)
+- **Max cached articles:** 20 (up to 1000 or all unread, the server returns 100 per request)
 - **Max HTML size:** Unlimited (depends on device storage)
 - **Image formats:** Original from server (no processing)
 - **Cache location:** App Documents folder (CoreData) + Kingfisher disk cache
@@ -322,10 +322,10 @@ KFImage(url)
 3. Reopen same article
 4. Verify all images display correctly
 
-**Scenario 3: FIFO Cleanup**
-1. Cache 25+ articles (exceeds 20-limit)
-2. Verify oldest 5 removed
-3. Check newest 20 retained
+**Scenario 3: Cleanup**
+1. Cache 50 articles, lower the limit to 20 and sync
+2. Verify the 20 newest unread articles remain
+3. Archive one on the server, sync, verify it is gone
 
 **Scenario 4: Manual Cache Clear**
 1. Settings → Offline → Clear Cache
@@ -429,7 +429,7 @@ KFImage(url)
 ❌ Failed to cache: Title (will retry)
 ⏳ Retry 1/2 after 2s delay
 📊 Cache statistics: 20/20 articles, 125 MB
-🧹 FIFO cleanup: Removed 5 oldest articles
+Removed 5 cached articles
 ```
 
 ### Common Issues & Solutions
@@ -439,7 +439,7 @@ KFImage(url)
 | No images offline | Offline mode active | Turn off "Simulate Offline" in Debug Menu |
 | Sync fails | Network error | Check internet, retry via Settings |
 | Cache full | Max articles reached | Settings → Clear Cache or increase limit |
-| Old articles deleted | FIFO cleanup | Normal behavior, oldest removed first |
+| Old articles deleted | Beyond the limit or no longer unread | Increase the limit or choose "All unread" |
 | Images not caching | Unsupported format | Check image URLs, verify HTTP/HTTPS |
 
 ## Related Documentation

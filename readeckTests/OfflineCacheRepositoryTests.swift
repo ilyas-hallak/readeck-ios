@@ -127,6 +127,39 @@ struct OfflineCacheRepositoryTests {
         #expect(detail?.title == "Cached Article")
     }
 
+    // MARK: - Large Caches
+
+    @Test("Listing, counting and sizing work on what was cached")
+    func cachedArticlesAreListed() async throws {
+        let repository = OfflineCacheRepository(coreDataManager: .inMemory())
+        for id in ["a", "b"] {
+            try await repository.cacheBookmarkWithMetadata(
+                bookmark: createTestBookmark(id: id, title: "Title \(id)"),
+                html: "<p>1234</p>",
+                saveImages: false
+            )
+        }
+
+        #expect(try await repository.cachedArticleIds() == ["a", "b"])
+        #expect(try await repository.getCachedBookmarks().map(\.title).sorted() == ["Title a", "Title b"])
+        #expect(repository.getCachedArticlesCount() == 2)
+        #expect(repository.getCacheSize() == ByteCountFormatter.string(fromByteCount: 22, countStyle: .file))
+        #expect(repository.getCachedArticle(id: "a") == "<p>1234</p>")
+    }
+
+    @Test("Only articles that are no longer wanted are removed")
+    func removesUnwantedArticles() async throws {
+        let repository = OfflineCacheRepository(coreDataManager: .inMemory())
+        for id in ["keep", "drop"] {
+            try await repository.cacheBookmarkWithMetadata(bookmark: createTestBookmark(id: id), html: "<p></p>", saveImages: false)
+        }
+
+        try await repository.removeCachedArticles(notIn: ["keep", "not cached yet"])
+
+        #expect(try await repository.cachedArticleIds() == ["keep"])
+        #expect(repository.getCachedArticle(id: "drop") == nil)
+    }
+
     // MARK: - HTML Extraction Tests
 
     @Test("Extract image URLs from HTML correctly")
@@ -268,38 +301,6 @@ struct OfflineCacheRepositoryTests {
         #expect(bookmark.url == "https://example.com/article")
         #expect(bookmark.readProgress == 0)
         #expect(bookmark.isMarked == false)
-    }
-
-    // MARK: - FIFO Cleanup Logic Tests
-
-    @Test("FIFO cleanup calculates correct number of items to delete")
-    func testFIFOCleanupCalculation() {
-        let totalCount = 30
-        let keepCount = 20
-        let expectedDeleteCount = totalCount - keepCount
-
-        #expect(expectedDeleteCount == 10)
-    }
-
-    @Test("FIFO cleanup does not delete when under limit")
-    func testFIFOCleanupUnderLimit() {
-        let totalCount = 15
-        let keepCount = 20
-
-        if totalCount > keepCount {
-            #expect(Bool(false), "Should not trigger cleanup")
-        } else {
-            #expect(Bool(true), "Cleanup should be skipped")
-        }
-    }
-
-    @Test("FIFO cleanup deletes all items when keepCount is zero")
-    func testFIFOCleanupKeepZero() {
-        let totalCount = 10
-        let keepCount = 0
-        let expectedDeleteCount = totalCount - keepCount
-
-        #expect(expectedDeleteCount == 10)
     }
 
     // MARK: - Date Handling Tests

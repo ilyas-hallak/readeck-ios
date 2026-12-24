@@ -284,3 +284,7 @@
 "Could not delete the bookmark. Check your connection and try again." = "Could not delete the bookmark. Check your connection and try again.";
 "Could not reset the reading progress. Check your connection and try again." = "Could not reset the reading progress. Check your connection and try again.";
 "This text overlaps with an existing highlight" = "This text overlaps with an existing highlight";
+"Not enough storage, sync stopped" = "Not enough storage, sync stopped";
+"Connection lost, sync stopped" = "Connection lost, sync stopped";
+"All unread" = "All unread";
+"The first sync of many articles takes a while and needs storage, especially with images." = "The first sync of many articles takes a while and needs storage, especially with images.";

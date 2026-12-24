@@ -29,28 +29,23 @@ struct OfflineReadingDetailView: View {
                 }
 
                 if viewModel.offlineSettings.enabled {
-                    // Max articles slider
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("Maximum Articles".localized)
-                            Spacer()
-                            Text("\(viewModel.offlineSettings.maxUnreadArticlesInt)")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
-                        }
-
-                        Slider(
-                            value: $viewModel.offlineSettings.maxUnreadArticles,
-                            in: 0...100,
-                            step: 10
-                        ) {
-                            Text("Max. Articles Offline".localized)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Picker("Maximum Articles".localized, selection: $viewModel.offlineSettings.maxUnreadArticles) {
+                            ForEach(viewModel.offlineSettings.availableLimits, id: \.self) { limit in
+                                Text(limit == OfflineSettings.unlimited ? "All unread".localized : Int(limit).formatted())
+                                    .tag(limit)
+                            }
                         }
                         .onChange(of: viewModel.offlineSettings.maxUnreadArticles) {
                             Task {
                                 await viewModel.saveSettings()
                             }
                         }
+
+                        Text("The first sync of many articles takes a while and needs storage, especially with images.".localized)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .padding(.top, 2)
                     }
 
                     // Save images toggle

@@ -180,7 +180,10 @@
 "Offline Reading" = "Offlineläsning";
 "Automatically download articles for offline use." = "Ladda ned artiklar automatiskt för offlineanvändning.";
 "Maximum Articles" = "Max antal artiklar";
-"Max. Articles Offline" = "Max. artiklar offline";
+"Not enough storage, sync stopped" = "För lite lagringsutrymme, synkroniseringen stoppades";
+"Connection lost, sync stopped" = "Anslutningen bröts, synkroniseringen stoppades";
+"All unread" = "Alla olästa";
+"The first sync of many articles takes a while and needs storage, especially with images." = "Den första synkroniseringen av många artiklar tar en stund och kräver lagringsutrymme, särskilt med bilder.";
 "Save Images" = "Spara bilder";
 "Also download images for offline use." = "Ladda även ner bilder för offlineanvändning.";
 "Sync Now" = "Synka nu";

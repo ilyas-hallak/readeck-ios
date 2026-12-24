@@ -184,7 +184,10 @@
 "Offline Reading" = "Offline-Lesen";
 "Automatically download articles for offline use." = "Artikel automatisch für die Offline-Nutzung herunterladen.";
 "Maximum Articles" = "Maximale Artikelanzahl";
-"Max. Articles Offline" = "Max. Artikel Offline";
+"Not enough storage, sync stopped" = "Zu wenig Speicherplatz, Sync gestoppt";
+"Connection lost, sync stopped" = "Verbindung verloren, Sync gestoppt";
+"All unread" = "Alle ungelesenen";
+"The first sync of many articles takes a while and needs storage, especially with images." = "Der erste Sync vieler Artikel dauert eine Weile und braucht Speicherplatz, vor allem mit Bildern.";
 "Save Images" = "Bilder speichern";
 "Also download images for offline use." = "Bilder auch für die Offline-Nutzung herunterladen.";
 "Sync Now" = "Jetzt synchronisieren";
