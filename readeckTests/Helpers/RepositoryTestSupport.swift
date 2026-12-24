@@ -168,6 +168,7 @@ final class RecordingSettingsRepository: PSettingsRepository, @unchecked Sendabl
     var loadSettingsError: Error?
     private(set) var savedSettings: [Settings] = []
 
+    var offlineSettings = OfflineSettings()
     var hasFinishedSetup = true
 
     init(storedSettings: Settings? = Settings()) {
@@ -194,8 +195,8 @@ final class RecordingSettingsRepository: PSettingsRepository, @unchecked Sendabl
     func loadCardLayoutStyle() async throws -> CardLayoutStyle { .magazine }
     func saveTagSortOrder(_ tagSortOrder: TagSortOrder) async throws {}
     func loadTagSortOrder() async throws -> TagSortOrder { .byCount }
-    func loadOfflineSettings() async throws -> OfflineSettings { OfflineSettings() }
-    func saveOfflineSettings(_ settings: OfflineSettings) async throws {}
+    func loadOfflineSettings() async throws -> OfflineSettings { offlineSettings }
+    func saveOfflineSettings(_ settings: OfflineSettings) async throws { offlineSettings = settings }
     func getCacheSize() async throws -> UInt { 0 }
     func getMaxCacheSize() async throws -> UInt { 200 * 1024 * 1024 }
     func updateMaxCacheSize(_ sizeInBytes: UInt) async throws {}

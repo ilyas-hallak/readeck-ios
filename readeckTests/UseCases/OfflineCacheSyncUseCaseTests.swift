@@ -8,6 +8,7 @@ struct OfflineCacheSyncUseCaseTests {
     private final class FakeServer: PBookmarksRepository, @unchecked Sendable {
         var ids: [String]
         var articleError: Error?
+        var onArticleRequest: (Int) -> Void = { _ in }
         private(set) var requestedPages: [Int] = []
         private(set) var requestedArticles: [String] = []
 
@@ -26,6 +27,7 @@ struct OfflineCacheSyncUseCaseTests {
 
         func fetchBookmarkArticle(id: String) async throws -> String {
             requestedArticles.append(id)
+            onArticleRequest(requestedArticles.count)
             if let articleError { throw articleError }
             return "<p>\(id)</p>"
         }
@@ -70,13 +72,19 @@ struct OfflineCacheSyncUseCaseTests {
         }
     }
 
-    private func makeSUT(server: FakeServer) -> (OfflineCacheSyncUseCase, OfflineCacheRepository) {
+    private func makeSUT(
+        server: FakeServer,
+        limit: Double,
+        settingsRepository: RecordingSettingsRepository = RecordingSettingsRepository()
+    ) -> (OfflineCacheSyncUseCase, OfflineCacheRepository) {
+        settingsRepository.offlineSettings = settings(limit: limit)
         let cache = OfflineCacheRepository(coreDataManager: .inMemory())
         let useCase = OfflineCacheSyncUseCase(
             offlineCacheRepository: cache,
             bookmarksRepository: server,
-            settingsRepository: RecordingSettingsRepository(),
-            pendingChangesRepository: StubPendingBookmarkChangesRepository()
+            settingsRepository: settingsRepository,
+            pendingChangesRepository: StubPendingBookmarkChangesRepository(),
+            retryDelay: .milliseconds(1)
         )
         return (useCase, cache)
     }
@@ -88,7 +96,7 @@ struct OfflineCacheSyncUseCaseTests {
     @Test("All unread loads every page", .timeLimit(.minutes(1)))
     func allUnreadLoadsEveryPage() async throws {
         let server = FakeServer(count: 230)
-        let (useCase, cache) = makeSUT(server: server)
+        let (useCase, cache) = makeSUT(server: server, limit: OfflineSettings.unlimited)
 
         await useCase.syncOfflineArticles(settings: settings(limit: OfflineSettings.unlimited))
 
@@ -99,7 +107,7 @@ struct OfflineCacheSyncUseCaseTests {
     @Test("A limit above 100 is loaded in pages and respected", .timeLimit(.minutes(1)))
     func limitAboveOnePage() async throws {
         let server = FakeServer(count: 300)
-        let (useCase, cache) = makeSUT(server: server)
+        let (useCase, cache) = makeSUT(server: server, limit: 150)
 
         await useCase.syncOfflineArticles(settings: settings(limit: 150))
 
@@ -109,7 +117,7 @@ struct OfflineCacheSyncUseCaseTests {
     @Test("A new article replaces the oldest one, not the newest", .timeLimit(.minutes(1)))
     func keepsTheNewestArticles() async throws {
         let server = FakeServer(count: 3)
-        let (useCase, cache) = makeSUT(server: server)
+        let (useCase, cache) = makeSUT(server: server, limit: 3)
         await useCase.syncOfflineArticles(settings: settings(limit: 3))
 
         server.ids.insert("new", at: 0)
@@ -124,7 +132,7 @@ struct OfflineCacheSyncUseCaseTests {
     func stopsWhenConnectionIsGone() async {
         let server = FakeServer(count: 50)
         server.articleError = URLError(.notConnectedToInternet)
-        let (useCase, _) = makeSUT(server: server)
+        let (useCase, _) = makeSUT(server: server, limit: 50)
 
         await useCase.syncOfflineArticles(settings: settings(limit: 50))
 
@@ -134,12 +142,60 @@ struct OfflineCacheSyncUseCaseTests {
     @Test("A second sync does not start while one is running", .timeLimit(.minutes(1)))
     func doesNotRunTwice() async {
         let server = FakeServer(count: 5)
-        let (useCase, _) = makeSUT(server: server)
+        let (useCase, _) = makeSUT(server: server, limit: 5)
 
         async let first: Void = useCase.syncOfflineArticles(settings: settings(limit: 5))
         async let second: Void = useCase.syncOfflineArticles(settings: settings(limit: 5))
         _ = await (first, second)
 
         #expect(server.requestedPages == [0])
+    }
+
+    @Test("Stops when offline reading is turned off meanwhile", .timeLimit(.minutes(1)))
+    func stopsWhenTurnedOff() async {
+        let server = FakeServer(count: 50)
+        let repository = RecordingSettingsRepository()
+        server.onArticleRequest = { if $0 == 2 { repository.offlineSettings.enabled = false } }
+        let (useCase, _) = makeSUT(server: server, limit: 50, settingsRepository: repository)
+
+        await useCase.syncOfflineArticles(settings: settings(limit: 50))
+
+        #expect(server.requestedArticles.count == 2)
+        #expect(repository.offlineSettings.lastSyncDate == nil)
+    }
+
+    @Test("Stops when the user signs out meanwhile", .timeLimit(.minutes(1)))
+    func stopsWhenSignedOut() async {
+        let server = FakeServer(count: 50)
+        let repository = RecordingSettingsRepository()
+        server.onArticleRequest = { if $0 == 2 { repository.hasFinishedSetup = false } }
+        let (useCase, _) = makeSUT(server: server, limit: 50, settingsRepository: repository)
+
+        await useCase.syncOfflineArticles(settings: settings(limit: 50))
+
+        #expect(server.requestedArticles.count == 2)
+    }
+
+    @Test("An expired session stops the sync at once", .timeLimit(.minutes(1)))
+    func stopsWhenSessionExpired() async {
+        let server = FakeServer(count: 50)
+        server.articleError = APIError.serverError(401)
+        let (useCase, _) = makeSUT(server: server, limit: 50)
+
+        await useCase.syncOfflineArticles(settings: settings(limit: 50))
+
+        #expect(server.requestedArticles.count == 1)
+    }
+
+    @Test("Stops when the proxy only reports a dead server", .timeLimit(.minutes(1)))
+    func stopsWhenGatewayFails() async {
+        let server = FakeServer(count: 50)
+        server.articleError = APIError.serverError(502)
+        let (useCase, _) = makeSUT(server: server, limit: 50)
+
+        await useCase.syncOfflineArticles(settings: settings(limit: 50))
+
+        // Three articles, each with two retries.
+        #expect(server.requestedArticles.count == 9)
     }
 }

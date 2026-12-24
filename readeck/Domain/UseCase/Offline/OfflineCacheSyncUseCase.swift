@@ -24,11 +24,14 @@ protocol POfflineCacheSyncUseCase: Sendable {
 enum OfflineSyncError: LocalizedError {
     case diskFull
     case connectionLost
+    case sessionExpired
+    case noLongerWanted
 
     var errorDescription: String? {
         switch self {
         case .diskFull: "Not enough storage, sync stopped".localized
         case .connectionLost: "Connection lost, sync stopped".localized
+        case .sessionExpired, .noLongerWanted: nil
         }
     }
 }
@@ -51,6 +54,7 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     private let bookmarksRepository: PBookmarksRepository
     private let settingsRepository: PSettingsRepository
     private let pendingChangesRepository: PPendingBookmarkChangesRepository
+    private let retryDelay: Duration
 
     // MARK: - Published State
 
@@ -71,12 +75,14 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
         offlineCacheRepository: POfflineCacheRepository,
         bookmarksRepository: PBookmarksRepository,
         settingsRepository: PSettingsRepository,
-        pendingChangesRepository: PPendingBookmarkChangesRepository
+        pendingChangesRepository: PPendingBookmarkChangesRepository,
+        retryDelay: Duration = .seconds(2)
     ) {
         self.offlineCacheRepository = offlineCacheRepository
         self.bookmarksRepository = bookmarksRepository
         self.settingsRepository = settingsRepository
         self.pendingChangesRepository = pendingChangesRepository
+        self.retryDelay = retryDelay
     }
 
     // MARK: - Public Methods
@@ -103,7 +109,7 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
 
             // First, so there is room for the new ones.
             try await offlineCacheRepository.removeCachedArticles(notIn: Set(bookmarks.map(\.id)))
-            let statusMessage = try await cacheArticles(of: bookmarks, saveImages: settings.saveImages)
+            let statusMessage = try await cacheArticles(of: bookmarks, settings: settings)
 
             // Enforce the configured image-cache size limit after prefetching
             // article images, so the image cache stays within the maximum (#44).
@@ -118,6 +124,9 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
 
             // Clear progress message after 3 seconds
             try? await Task.sleep(nanoseconds: 3_000_000_000)
+            _syncProgressSubject.send(nil)
+        } catch OfflineSyncError.sessionExpired, OfflineSyncError.noLongerWanted {
+            Logger.sync.info("Offline sync stopped: signed out or settings changed")
             _syncProgressSubject.send(nil)
         } catch {
             Logger.sync.error("❌ Offline sync failed: \(error.localizedDescription)")
@@ -173,22 +182,24 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     }
 
     /// Returns the status message for the finished sync.
-    private func cacheArticles(of bookmarks: [Bookmark], saveImages: Bool) async throws -> String {
+    private func cacheArticles(of bookmarks: [Bookmark], settings: OfflineSettings) async throws -> String {
         let cachedIds = try await offlineCacheRepository.cachedArticleIds()
         let missing = bookmarks.filter { !cachedIds.contains($0.id) }
         var errorCount = 0
         var connectionErrorsInARow = 0
 
         for (index, bookmark) in missing.enumerated() {
+            guard try await isStillWanted(settings) else { throw OfflineSyncError.noLongerWanted }
             guard offlineCacheRepository.hasFreeDiskSpace() else { throw OfflineSyncError.diskFull }
-            _syncProgressSubject.send("📥 Article \(index + 1)/\(missing.count)\(saveImages ? " + images" : "")...")
+            _syncProgressSubject.send("📥 Article \(index + 1)/\(missing.count)\(settings.saveImages ? " + images" : "")...")
 
             do {
-                try await cacheArticle(of: bookmark, saveImages: saveImages)
+                try await cacheArticle(of: bookmark, saveImages: settings.saveImages)
                 connectionErrorsInARow = 0
             } catch {
+                if case APIError.serverError(401) = error { throw OfflineSyncError.sessionExpired }
                 errorCount += 1
-                connectionErrorsInARow = error is URLError ? connectionErrorsInARow + 1 : 0
+                connectionErrorsInARow = isServerGone(error) ? connectionErrorsInARow + 1 : 0
                 // One article may time out, several in a row mean the server is gone.
                 guard connectionErrorsInARow < Self.maxConnectionErrors else { throw OfflineSyncError.connectionLost }
             }
@@ -197,12 +208,20 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
         return "✅ Synced: \(missing.count - errorCount), Skipped: \(bookmarks.count - missing.count), Errors: \(errorCount)"
     }
 
+    /// A large sync can run for an hour, so a sign-out or changed settings have to end it.
+    private func isStillWanted(_ settings: OfflineSettings) async throws -> Bool {
+        guard settingsRepository.hasFinishedSetup else { return false }
+        let current = try await settingsRepository.loadOfflineSettings()
+        return current.enabled
+            && current.maxUnreadArticles == settings.maxUnreadArticles
+            && current.saveImages == settings.saveImages
+    }
+
     private func cacheArticle(of bookmark: Bookmark, saveImages: Bool) async throws {
         for attempt in 0...Self.maxRetries {
             do {
                 if attempt > 0 {
-                    // 2s, 4s backoff
-                    try await Task.sleep(for: .seconds(attempt * 2))
+                    try await Task.sleep(for: retryDelay * attempt)
                 }
                 let html = try await bookmarksRepository.fetchBookmarkArticle(id: bookmark.id)
                 try await offlineCacheRepository.cacheBookmarkWithMetadata(bookmark: bookmark, html: html, saveImages: saveImages)
@@ -215,6 +234,12 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
                 Logger.sync.warning("⚠️ Temporary error, will retry: \(error.localizedDescription)")
             }
         }
+    }
+
+    /// No answer at all, or a proxy that can't reach Readeck.
+    private func isServerGone(_ error: Error) -> Bool {
+        if case APIError.serverError(502...504) = error { return true }
+        return error is URLError
     }
 
     /// Determines if an error is temporary and should be retried
