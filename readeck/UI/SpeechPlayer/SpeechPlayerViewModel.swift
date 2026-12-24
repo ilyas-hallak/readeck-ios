@@ -15,7 +15,7 @@ final class SpeechPlayerViewModel {
     var totalUtterances: Int { ttsManager?.totalUtterances ?? 0 }
     var articleProgress: Double { ttsManager?.articleProgress ?? 0 }
     var volume: Float { ttsManager?.volume ?? 1.0 }
-    var rate: Float { ttsManager?.rate ?? 0.5 }
+    var speedMultiplier: Float { ttsManager?.speedMultiplier ?? SpeechSpeed.defaultMultiplier }
     var currentCharacterIndex: Int { ttsManager?.currentCharacterIndex ?? 0 }
     var totalCharacterCount: Int { ttsManager?.totalCharacterCount ?? 0 }
 
@@ -34,8 +34,8 @@ final class SpeechPlayerViewModel {
         ttsManager?.setVolume(newVolume)
     }
 
-    func setRate(_ newRate: Float) {
-        ttsManager?.setRate(newRate)
+    func setSpeedMultiplier(_ newMultiplier: Float) {
+        ttsManager?.setSpeedMultiplier(newMultiplier)
     }
 
     func pause() {

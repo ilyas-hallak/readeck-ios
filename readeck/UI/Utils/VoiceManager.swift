@@ -169,7 +169,7 @@ final class VoiceManager {
         previewSynthesizer.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: sampleText)
         utterance.voice = voice
-        utterance.rate = 0.5
+        utterance.rate = SpeechSpeed.rate(forMultiplier: SpeechSpeed.defaultMultiplier)
         previewSynthesizer.speak(utterance)
     }
 
