@@ -6,10 +6,10 @@ protocol PRemoveLabelsFromBookmarkUseCase: Sendable {
 }
 
 final class RemoveLabelsFromBookmarkUseCase: PRemoveLabelsFromBookmarkUseCase {
-    private let repository: PBookmarksRepository
+    private let pendingChangesRepository: PPendingBookmarkChangesRepository
 
-    init(repository: PBookmarksRepository) {
-        self.repository = repository
+    init(pendingChangesRepository: PPendingBookmarkChangesRepository) {
+        self.pendingChangesRepository = pendingChangesRepository
     }
 
     func execute(bookmarkId: String, labels: [String]) async throws {
@@ -25,8 +25,7 @@ final class RemoveLabelsFromBookmarkUseCase: PRemoveLabelsFromBookmarkUseCase {
             throw BookmarkUpdateError.emptyLabels
         }
 
-        let request = BookmarkUpdateRequest.removeLabels(cleanLabels)
-        try await repository.updateBookmark(id: bookmarkId, updateRequest: request)
+        try await pendingChangesRepository.enqueue(.removeLabels(cleanLabels), bookmarkId: bookmarkId)
     }
 
     // Convenience method for a single label

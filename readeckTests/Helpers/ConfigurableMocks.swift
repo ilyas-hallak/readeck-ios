@@ -46,6 +46,7 @@ class ConfigurableUpdateBookmarkUseCase: PUpdateBookmarkUseCase, @unchecked Send
     var toggleFavoriteCalled = false
     var updateProgressCalled = false
     var lastProgressValue: Int?
+    var resetProgressCalled = false
 
     func execute(bookmarkId: String, updateRequest: BookmarkUpdateRequest) async throws { try result.get() }
     func toggleArchive(bookmarkId: String, isArchived: Bool) async throws {
@@ -60,6 +61,10 @@ class ConfigurableUpdateBookmarkUseCase: PUpdateBookmarkUseCase, @unchecked Send
     func updateReadProgress(bookmarkId: String, progress: Int, anchor: String?) async throws {
         updateProgressCalled = true
         lastProgressValue = progress
+        try result.get()
+    }
+    func resetReadProgress(bookmarkId: String) async throws {
+        resetProgressCalled = true
         try result.get()
     }
     func updateTitle(bookmarkId: String, title: String) async throws { try result.get() }

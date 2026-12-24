@@ -7,30 +7,20 @@ protocol PGetBookmarksUseCase: Sendable {
 
 final class GetBookmarksUseCase: PGetBookmarksUseCase {
     private let repository: PBookmarksRepository
+    private let pendingChangesRepository: PPendingBookmarkChangesRepository
 
-    init(repository: PBookmarksRepository) {
+    init(repository: PBookmarksRepository, pendingChangesRepository: PPendingBookmarkChangesRepository) {
         self.repository = repository
+        self.pendingChangesRepository = pendingChangesRepository
     }
 
     // swiftlint:disable:next discouraged_optional_collection
     func execute(state: BookmarkState? = nil, limit: Int? = nil, offset: Int? = nil, search: String? = nil, type: [BookmarkType]? = nil, tag: String? = nil, sort: String? = nil) async throws -> BookmarksPage {
-        var allBookmarks = try await repository.fetchBookmarks(state: state, limit: limit, offset: offset, search: search, type: type, tag: tag, sort: sort)
-
-        if let state {
-            allBookmarks.bookmarks = allBookmarks.bookmarks.filter { bookmark in
-                switch state {
-                case .all:
-                    return true
-                case .unread:
-                    return !bookmark.isArchived
-                case .favorite:
-                    return bookmark.isMarked
-                case .archived:
-                    return bookmark.isArchived
-                }
-            }
+        let page = try await pendingChangesRepository.overlay {
+            try await repository.fetchBookmarks(state: state, limit: limit, offset: offset, search: search, type: type, tag: tag, sort: sort)
         }
 
-        return allBookmarks
+        guard let state else { return page }
+        return page.filtered(by: state)
     }
 }

@@ -19,6 +19,7 @@ final class BookmarkDetailViewModel {
     private let networkMonitorUseCase: PNetworkMonitorUseCase
     private let getServerInfoUseCase: PGetServerInfoUseCase
     private let createShareLinkUseCase: PCreateShareLinkUseCase
+    private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
 
     var bookmarkDetail = BookmarkDetail.empty
     var articleContent = ""
@@ -126,6 +127,7 @@ final class BookmarkDetailViewModel {
         self.networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
         self.getServerInfoUseCase = factory.makeGetServerInfoUseCase()
         self.createShareLinkUseCase = factory.makeCreateShareLinkUseCase()
+        self.syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
         self.factory = factory
         self.summaryViewModel = ArticleSummaryViewModel()
 
@@ -437,6 +439,10 @@ final class BookmarkDetailViewModel {
     }
 
     func refreshBookmarkDetail(id: String) async {
+        // Shows new labels at once. Offline, the reload below would not bring them.
+        if let change = await syncPendingBookmarkChangesUseCase.pendingChanges()[id], bookmarkDetail.id == id {
+            bookmarkDetail = change.applied(to: bookmarkDetail)
+        }
         await loadBookmarkDetail(id: id)
         await loadArticleContent(id: id, forceRefresh: true)
     }

@@ -162,6 +162,10 @@ final class MockUseCaseFactory: UseCaseFactory {
     func makeClearCacheUseCase() -> PClearCacheUseCase {
         MockClearCacheUseCase()
     }
+
+    func makeSyncPendingBookmarkChangesUseCase() -> PSyncPendingBookmarkChangesUseCase {
+        MockSyncPendingBookmarkChangesUseCase()
+    }
 }
 
 
@@ -232,10 +236,35 @@ final class MockUpdateBookmarkUseCase: PUpdateBookmarkUseCase {
     func toggleFavorite(bookmarkId: String, isMarked: Bool) async throws {}
     func markAsDeleted(bookmarkId: String) async throws {}
     func updateReadProgress(bookmarkId: String, progress: Int, anchor: String?) async throws {}
+    func resetReadProgress(bookmarkId: String) async throws {}
     func updateTitle(bookmarkId: String, title: String) async throws {}
     func updateLabels(bookmarkId: String, labels: [String]) async throws {}
     func addLabels(bookmarkId: String, labels: [String]) async throws {}
     func removeLabels(bookmarkId: String, labels: [String]) async throws {}
+}
+
+final class MockSyncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase {
+    private let count = Mutex(0)
+    var pendingCountValue: Int {
+        get { count.withLock { $0 } }
+        set { count.withLock { $0 = newValue } }
+    }
+
+    func pendingCount() async -> Int {
+        pendingCountValue
+    }
+
+    private let syncCalls = Mutex(0)
+    var syncCallCount: Int { syncCalls.withLock { $0 } }
+    private let changes = Mutex<[String: PendingBookmarkChange]>([:])
+    var pendingChangesValue: [String: PendingBookmarkChange] {
+        get { changes.withLock { $0 } }
+        set { changes.withLock { $0 = newValue } }
+    }
+
+    func sync() async { syncCalls.withLock { $0 += 1 } }
+
+    func pendingChanges() async -> [String: PendingBookmarkChange] { pendingChangesValue }
 }
 
 final class MockSaveSettingsUseCase: PSaveSettingsUseCase {

@@ -47,6 +47,7 @@ protocol UseCaseFactory {
     func makeExportArticlePDFUseCase() -> PExportArticlePDFUseCase
     func makeCreateShareLinkUseCase() -> PCreateShareLinkUseCase
     func makeShareByEmailUseCase() -> PShareByEmailUseCase
+    func makeSyncPendingBookmarkChangesUseCase() -> PSyncPendingBookmarkChangesUseCase
 }
 
 @MainActor
@@ -72,6 +73,11 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     private lazy var labelsRepository: PLabelsRepository = LabelsRepository(api: api)
     private let offlineCacheRepository: POfflineCacheRepository = OfflineCacheRepository()
     private let networkMonitorRepository: PNetworkMonitorRepository = NetworkMonitorRepository()
+    private lazy var pendingBookmarkChangesRepository: PPendingBookmarkChangesRepository = PendingBookmarkChangesRepository(
+        bookmarksRepository: bookmarksRepository,
+        networkMonitorRepository: networkMonitorRepository,
+        accountProvider: KeychainAccountProvider()
+    )
     private lazy var summarizationRepository: PSummarizationRepository = SummarizationRepository()
     private let appBadgeService: PAppBadgeService = AppBadgeService()
 
@@ -84,11 +90,11 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeGetBookmarksUseCase() -> PGetBookmarksUseCase {
-        GetBookmarksUseCase(repository: bookmarksRepository)
+        GetBookmarksUseCase(repository: bookmarksRepository, pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeGetBookmarkUseCase() -> PGetBookmarkUseCase {
-        GetBookmarkUseCase(repository: bookmarksRepository)
+        GetBookmarkUseCase(repository: bookmarksRepository, pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeGetBookmarkArticleUseCase() -> PGetBookmarkArticleUseCase {
@@ -104,7 +110,7 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeUpdateBookmarkUseCase() -> PUpdateBookmarkUseCase {
-        UpdateBookmarkUseCase(repository: bookmarksRepository)
+        UpdateBookmarkUseCase(repository: bookmarksRepository, pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeLogoutUseCase() -> PLogoutUseCase {
@@ -120,7 +126,7 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeSearchBookmarksUseCase() -> PSearchBookmarksUseCase {
-        SearchBookmarksUseCase(repository: bookmarksRepository)
+        SearchBookmarksUseCase(repository: bookmarksRepository, pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeSaveServerSettingsUseCase() -> PSaveServerSettingsUseCase {
@@ -128,11 +134,11 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeAddLabelsToBookmarkUseCase() -> PAddLabelsToBookmarkUseCase {
-        AddLabelsToBookmarkUseCase(repository: bookmarksRepository)
+        AddLabelsToBookmarkUseCase(pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeRemoveLabelsFromBookmarkUseCase() -> PRemoveLabelsFromBookmarkUseCase {
-        RemoveLabelsFromBookmarkUseCase(repository: bookmarksRepository)
+        RemoveLabelsFromBookmarkUseCase(pendingChangesRepository: pendingBookmarkChangesRepository)
     }
 
     func makeGetLabelsUseCase() -> PGetLabelsUseCase {
@@ -191,8 +197,13 @@ final class DefaultUseCaseFactory: UseCaseFactory {
         OfflineCacheSyncUseCase(
             offlineCacheRepository: offlineCacheRepository,
             bookmarksRepository: bookmarksRepository,
-            settingsRepository: settingsRepository
+            settingsRepository: settingsRepository,
+            pendingChangesRepository: pendingBookmarkChangesRepository
         )
+    }
+
+    func makeSyncPendingBookmarkChangesUseCase() -> PSyncPendingBookmarkChangesUseCase {
+        SyncPendingBookmarkChangesUseCase(repository: pendingBookmarkChangesRepository)
     }
 
     func makeNetworkMonitorUseCase() -> PNetworkMonitorUseCase {

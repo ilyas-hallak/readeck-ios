@@ -29,6 +29,7 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockCreateShareLink = ConfigurableCreateShareLinkUseCase()
     let mockShareByEmail = ConfigurableShareByEmailUseCase()
     let mockSaveSettings = ConfigurableSaveSettingsUseCase()
+    let mockSyncPendingBookmarkChanges = MockSyncPendingBookmarkChangesUseCase()
 
     // Configurable use cases
     func makeLoginUseCase() -> PLoginUseCase { mockLogin }
@@ -52,6 +53,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeCreateShareLinkUseCase() -> PCreateShareLinkUseCase { mockCreateShareLink }
     func makeShareByEmailUseCase() -> PShareByEmailUseCase { mockShareByEmail }
     func makeSaveSettingsUseCase() -> PSaveSettingsUseCase { mockSaveSettings }
+    func makeSyncPendingBookmarkChangesUseCase() -> PSyncPendingBookmarkChangesUseCase { mockSyncPendingBookmarkChanges }
 
     // Non-configurable — use existing mocks from MockUseCaseFactory pattern
     func makeLoadSettingsUseCase() -> PLoadSettingsUseCase { MockLoadSettingsUseCase() }

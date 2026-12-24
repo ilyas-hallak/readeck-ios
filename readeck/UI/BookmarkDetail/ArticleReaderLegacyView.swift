@@ -651,7 +651,7 @@ struct ArticleReaderLegacyView: View {
                     .padding(10)
                 }
                 .buttonStyle(.bordered)
-                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
+                .disabled(viewModel.isLoading)
 
                 // Archive button
                 Button(action: {
@@ -668,7 +668,7 @@ struct ArticleReaderLegacyView: View {
                     .padding(10)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!appSettings.isNetworkConnected || viewModel.isLoading)
+                .disabled(viewModel.isLoading)
             }
             if let error = viewModel.errorMessage {
                 Text(error)

@@ -96,6 +96,61 @@ struct BookmarksViewModelTests {
         #expect(factory.mockUpdateBookmark.toggleArchiveCalled == true)
     }
 
+    @Test("Archiving takes the row out of Unread even when the list can't be reloaded")
+    func toggleArchiveWithDeadServerRemovesRow() async {
+        let (vm, factory) = createSUT()
+        let page = BookmarksPage(bookmarks: [bookmark(id: "1"), bookmark(id: "2")], currentPage: 1, totalCount: 2, totalPages: 1, links: nil)
+        factory.mockGetBookmarks.result = .success(page)
+        await vm.loadBookmarks(state: .unread)
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "1": PendingBookmarkChange(bookmarkId: "1").merging(.archive(true))
+        ]
+
+        await vm.toggleArchive(bookmark: bookmark(id: "1"))
+
+        #expect(vm.bookmarks?.bookmarks.map(\.id) == ["2"])
+    }
+
+    @Test("In All the row shows the new state, so the next swipe can undo it")
+    func toggleArchiveWithDeadServerUpdatesRowInAll() async {
+        let (vm, factory) = createSUT()
+        let page = BookmarksPage(bookmarks: [bookmark(id: "1")], currentPage: 1, totalCount: 1, totalPages: 1, links: nil)
+        factory.mockGetBookmarks.result = .success(page)
+        await vm.loadBookmarks(state: .all)
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "1": PendingBookmarkChange(bookmarkId: "1").merging(.archive(true))
+        ]
+
+        await vm.toggleArchive(bookmark: bookmark(id: "1"))
+
+        #expect(vm.bookmarks?.bookmarks.first?.isArchived == true)
+    }
+
+    @Test("An open article that left Favorites still knows which article comes next")
+    func removedFavoriteKeepsItsPlace() async {
+        let (vm, factory) = createSUT()
+        let favorites = ["1", "2", "3"].map { id in
+            var favorite = bookmark(id: id)
+            favorite.isMarked = true
+            return favorite
+        }
+        factory.mockGetBookmarks.result = .success(
+            BookmarksPage(bookmarks: favorites, currentPage: 1, totalCount: 3, totalPages: 1, links: nil)
+        )
+        await vm.loadBookmarks(state: .favorite)
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "2": PendingBookmarkChange(bookmarkId: "2").merging(.favorite(false))
+        ]
+        await vm.toggleFavorite(bookmark: favorites[1])
+
+        #expect(vm.bookmarks?.bookmarks.map(\.id) == ["1", "3"])
+        #expect(nextSelection(after: "2", in: vm.bookmarkIds(keeping: "2")) == .next("3"))
+        #expect(nextSelection(after: "2", in: vm.bookmarkIds(keeping: nil)) == .noop)
+    }
+
     @Test("Archiving preserves the active type filter (regression: Codeberg #39)")
     func toggleArchivePreservesTypeFilter() async {
         let (vm, factory) = createSUT()
@@ -432,5 +487,30 @@ struct BookmarksViewModelTests {
 
         #expect(forced == [false, true, false])
         sub.cancel()
+    }
+
+    // MARK: - Pending changes
+
+    @Test("The pending changes count loads on init")
+    func pendingChangesCountLoadsOnInit() async {
+        let factory = TestUseCaseFactory()
+        factory.mockSyncPendingBookmarkChanges.pendingCountValue = 3
+
+        let vm = BookmarksViewModel(factory)
+
+        while vm.pendingChangesCount != 3 { await Task.yield() }
+        #expect(vm.pendingChangesCount == 3)
+    }
+
+    @Test("The pending changes count refreshes when the queue changes")
+    func pendingChangesCountRefreshesOnNotification() async {
+        let (vm, factory) = createSUT()
+        while vm.pendingChangesCount != 0 { await Task.yield() }
+
+        factory.mockSyncPendingBookmarkChanges.pendingCountValue = 2
+        NotificationCenter.default.post(name: .pendingBookmarkChangesDidChange, object: nil)
+
+        while vm.pendingChangesCount != 2 { await Task.yield() }
+        #expect(vm.pendingChangesCount == 2)
     }
 }

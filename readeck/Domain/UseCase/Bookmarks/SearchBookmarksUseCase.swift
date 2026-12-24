@@ -6,12 +6,16 @@ protocol PSearchBookmarksUseCase: Sendable {
 
 final class SearchBookmarksUseCase: PSearchBookmarksUseCase {
     private let repository: PBookmarksRepository
+    private let pendingChangesRepository: PPendingBookmarkChangesRepository
 
-    init(repository: PBookmarksRepository) {
+    init(repository: PBookmarksRepository, pendingChangesRepository: PPendingBookmarkChangesRepository) {
         self.repository = repository
+        self.pendingChangesRepository = pendingChangesRepository
     }
 
     func execute(search: String) async throws -> BookmarksPage {
-        try await repository.searchBookmarks(search: search)
+        try await pendingChangesRepository.overlay {
+            try await repository.searchBookmarks(search: search)
+        }
     }
 }

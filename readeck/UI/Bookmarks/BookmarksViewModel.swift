@@ -11,9 +11,14 @@ final class BookmarksViewModel {
     private let loadCardLayoutUseCase: PLoadCardLayoutUseCase
     private let getCachedBookmarksUseCase: PGetCachedBookmarksUseCase
     private let networkMonitorUseCase: PNetworkMonitorUseCase
+    private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
     private let logger = Logger.viewModel
 
-    var bookmarks: BookmarksPage?
+    var bookmarks: BookmarksPage? {
+        didSet { updateKnownOrder() }
+    }
+    /// Order of the rows, including those that only dropped out since.
+    @ObservationIgnored private var knownOrder: [String] = []
     var isLoading = false
     var isInitialLoading = true
     var errorMessage: String?
@@ -25,6 +30,8 @@ final class BookmarksViewModel {
     var currentType = [BookmarkType.article]
     var currentTag: String?
     var cardLayoutStyle: CardLayoutStyle = .magazine
+    /// Changes queued offline (or while the server was unreachable) and not yet synced.
+    var pendingChangesCount = 0
 
     weak var appSettings: AppSettings?
 
@@ -60,11 +67,15 @@ final class BookmarksViewModel {
         loadCardLayoutUseCase = factory.makeLoadCardLayoutUseCase()
         getCachedBookmarksUseCase = factory.makeGetCachedBookmarksUseCase()
         networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
+        syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
 
         setupNotificationObserver()
 
         Task {
             await loadCardLayout()
+        }
+        Task {
+            await loadPendingChangesCount()
         }
     }
 
@@ -108,6 +119,51 @@ final class BookmarksViewModel {
                 self?.handleShareNotification(notification)
             }
             .store(in: &cancellables)
+
+        // Keeps the "N changes waiting to sync" hint current as the queue changes.
+        NotificationCenter.default
+            .publisher(for: .pendingBookmarkChangesDidChange)
+            .sink { [weak self] _ in
+                Task { @MainActor in
+                    await self?.showPendingChanges()
+                    await self?.loadPendingChangesCount()
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func updateKnownOrder() {
+        let ids = bookmarks?.bookmarks.map(\.id) ?? []
+        let visible = Set(ids)
+        if knownOrder.filter(visible.contains) != ids {
+            knownOrder = ids
+        }
+    }
+
+    /// The listed ids. The open article keeps its place even if its row is gone,
+    /// e.g. after it was removed from Favorites in the reader.
+    func bookmarkIds(keeping openId: String?) -> [String] {
+        let visible = Set(bookmarks?.bookmarks.map(\.id) ?? [])
+        return knownOrder.filter { visible.contains($0) || $0 == openId }
+    }
+
+    /// Offline or with a dead server the list can't be reloaded, so changes go onto the loaded rows.
+    private func showPendingChanges() async {
+        let pendingChanges = await syncPendingBookmarkChangesUseCase.pendingChanges()
+        guard !pendingChanges.isEmpty, let bookmarks else { return }
+        self.bookmarks = bookmarks.applying(pendingChanges).filtered(by: currentState)
+    }
+
+    private func loadPendingChangesCount() async {
+        let count = await syncPendingBookmarkChangesUseCase.pendingCount()
+        guard count > pendingChangesCount, appSettings?.isNetworkConnected != false else {
+            pendingChangesCount = count
+            return
+        }
+        // Online, a change is usually sent within a moment. Waiting keeps the hint from
+        // flashing up and pushing the list down every time.
+        try? await Task.sleep(for: .seconds(1))
+        pendingChangesCount = await syncPendingBookmarkChangesUseCase.pendingCount()
     }
 
     private func handleShareNotification(_ notification: Notification) {
@@ -331,6 +387,7 @@ final class BookmarksViewModel {
                 isArchived: !bookmark.isArchived
             )
 
+            await showPendingChanges()
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
             logger.error("❌ Failed to change archive status: \(error.localizedDescription)")
@@ -348,6 +405,7 @@ final class BookmarksViewModel {
                 isMarked: !bookmark.isMarked
             )
 
+            await showPendingChanges()
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
             logger.error("❌ Failed to change favorite status: \(error.localizedDescription)")
@@ -369,7 +427,7 @@ final class BookmarksViewModel {
         case .showTags:
             showTagsBookmark = bookmark
         case .openInBrowser:
-            if let appSettings = appSettings {
+            if let appSettings {
                 URLUtil.open(url: bookmark.url, urlOpener: appSettings.urlOpener)
             }
         }
@@ -377,12 +435,9 @@ final class BookmarksViewModel {
 
     func resetReadProgress(bookmark: Bookmark) async {
         do {
-            try await updateBookmarkUseCase.updateReadProgress(
-                bookmarkId: bookmark.id,
-                progress: 0,
-                anchor: nil
-            )
+            try await updateBookmarkUseCase.resetReadProgress(bookmarkId: bookmark.id)
 
+            await showPendingChanges()
             await loadBookmarks(state: currentState, type: currentType, tag: currentTag)
         } catch {
             logger.error("❌ Failed to reset read progress: \(error.localizedDescription)")

@@ -584,6 +584,12 @@ final class API: PAPI {
             throw APIError.serverError(httpResponse.statusCode)
         }
 
+        // A login or error page from a proxy also comes back as 200, but nothing was saved.
+        guard !httpResponse.isHTMLPage else {
+            logger.error("Got an HTML page instead of an API response for PATCH \(fullURL)")
+            throw APIError.invalidResponse
+        }
+
         logger.logNetworkRequest(method: "PATCH", url: fullURL, statusCode: httpResponse.statusCode)
         logger.info("Successfully updated bookmark: \(id)")
     }

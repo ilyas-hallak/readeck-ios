@@ -16,6 +16,7 @@ final class AppViewModel {
     private let factory: UseCaseFactory
     private let syncTagsUseCase: PSyncTagsUseCase
     private let updateUnreadBadgeUseCase: PUpdateUnreadBadgeUseCase
+    private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
     let networkMonitorUseCase: PNetworkMonitorUseCase
 
     var hasFinishedSetup = true
@@ -39,6 +40,7 @@ final class AppViewModel {
         self.settingsRepository = factory.makeSettingsRepository()
         self.syncTagsUseCase = factory.makeSyncTagsUseCase()
         self.updateUnreadBadgeUseCase = factory.makeUpdateUnreadBadgeUseCase()
+        self.syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
         self.networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
 
         setupNotificationObservers()
@@ -64,13 +66,14 @@ final class AppViewModel {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.loadSetupStatus()
+                await self?.handleSetupStatusChange()
             }
         }
         notificationObservers.append(setupObserver)
 
-        // Keep the unread app-icon badge in sync when items leave the unread list.
-        for name in [Notification.Name.bookmarkArchived, .bookmarkDeleted] {
+        // Keep the unread app-icon badge in sync when items leave the unread list. The count
+        // comes from the server, so an archive has to be synced first.
+        for name in [Notification.Name.bookmarkArchiveStateSynced, .bookmarkDeleted] {
             let observer = NotificationCenter.default.addObserver(
                 forName: name,
                 object: nil,
@@ -157,6 +160,13 @@ final class AppViewModel {
             .store(in: &cancellables)
     }
 
+    private func handleSetupStatusChange() async {
+        loadSetupStatus()
+        // Changes from before a sign-out can go out again now.
+        guard hasFinishedSetup else { return }
+        await syncPendingBookmarkChangesUseCase.sync()
+    }
+
     private func loadSetupStatus() {
         hasFinishedSetup = settingsRepository.hasFinishedSetup
     }
@@ -169,6 +179,9 @@ final class AppViewModel {
         await checkServerReachability()
         await syncTagsOnAppStart()
         syncOfflineArticlesIfNeeded()
+        if settingsRepository.hasFinishedSetup {
+            await syncPendingBookmarkChangesUseCase.sync()
+        }
         await updateUnreadBadgeUseCase.refresh()
     }
 

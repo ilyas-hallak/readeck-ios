@@ -34,6 +34,7 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     private let offlineCacheRepository: POfflineCacheRepository
     private let bookmarksRepository: PBookmarksRepository
     private let settingsRepository: PSettingsRepository
+    private let pendingChangesRepository: PPendingBookmarkChangesRepository
 
     // MARK: - Published State
 
@@ -53,11 +54,13 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     init(
         offlineCacheRepository: POfflineCacheRepository,
         bookmarksRepository: PBookmarksRepository,
-        settingsRepository: PSettingsRepository
+        settingsRepository: PSettingsRepository,
+        pendingChangesRepository: PPendingBookmarkChangesRepository
     ) {
         self.offlineCacheRepository = offlineCacheRepository
         self.bookmarksRepository = bookmarksRepository
         self.settingsRepository = settingsRepository
+        self.pendingChangesRepository = pendingChangesRepository
     }
 
     // MARK: - Public Methods
@@ -89,7 +92,12 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
                 sort: nil
             )
 
-            let bookmarks = page.bookmarks
+            // Overlay pending offline changes so an article archived (or still unread
+            // after a reset) offline is cached (or skipped) according to its local state.
+            let pendingChanges = await pendingChangesRepository.pendingChanges()
+            let current = page.applying(pendingChanges)
+            await pendingChangesRepository.refreshCache(with: current.bookmarks)
+            let bookmarks = current.filtered(by: .unread).bookmarks
             Logger.sync.info("📚 Fetched \(bookmarks.count) unread bookmarks")
 
             var successCount = 0

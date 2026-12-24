@@ -145,6 +145,7 @@ struct OfflineReadingDetailView: View {
                                 get: { !appSettings.isNetworkConnected },
                                 set: { isOffline in
                                     appSettings.isNetworkConnected = !isOffline
+                                    viewModel.simulateOffline(isOffline)
                                 }
                             )) {
                                 HStack {
