@@ -128,6 +128,29 @@ struct BookmarksViewModelTests {
         #expect(vm.bookmarks?.bookmarks.first?.isArchived == true)
     }
 
+    @Test("An open article that left Favorites still knows which article comes next")
+    func removedFavoriteKeepsItsPlace() async {
+        let (vm, factory) = createSUT()
+        let favorites = ["1", "2", "3"].map { id in
+            var favorite = bookmark(id: id)
+            favorite.isMarked = true
+            return favorite
+        }
+        factory.mockGetBookmarks.result = .success(
+            BookmarksPage(bookmarks: favorites, currentPage: 1, totalCount: 3, totalPages: 1, links: nil)
+        )
+        await vm.loadBookmarks(state: .favorite)
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        factory.mockSyncPendingBookmarkChanges.pendingChangesValue = [
+            "2": PendingBookmarkChange(bookmarkId: "2").merging(.favorite(false))
+        ]
+        await vm.toggleFavorite(bookmark: favorites[1])
+
+        #expect(vm.bookmarks?.bookmarks.map(\.id) == ["1", "3"])
+        #expect(nextSelection(after: "2", in: vm.bookmarkIds(keeping: "2")) == .next("3"))
+        #expect(nextSelection(after: "2", in: vm.bookmarkIds(keeping: nil)) == .noop)
+    }
+
     @Test("Archiving preserves the active type filter (regression: Codeberg #39)")
     func toggleArchivePreservesTypeFilter() async {
         let (vm, factory) = createSUT()

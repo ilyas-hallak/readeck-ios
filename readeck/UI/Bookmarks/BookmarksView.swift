@@ -51,7 +51,8 @@ struct BookmarksView: View {
         case .returnToList:
             clearReaderSelection()
         case .nextArticle:
-            let ids = viewModel.bookmarks?.bookmarks.map(\.id) ?? []
+            let openId = UIDevice.isPhone ? selectedBookmarkId : selectedBookmark?.id
+            let ids = viewModel.bookmarkIds(keeping: openId == mutatedId ? openId : nil)
             switch nextSelection(after: mutatedId, in: ids) {
             case .next(let nextId):
                 if UIDevice.isPhone {

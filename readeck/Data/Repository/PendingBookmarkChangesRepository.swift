@@ -142,32 +142,40 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
     private enum SyncOutcome {
         case success
         case keep
+        case retryLater
         case discard
-        case signedOut
+        case stopped
         case serverUnavailable
     }
 
     private func runSyncPass() async {
         guard let account = accountProvider.currentAccount(), canSync(as: account) else { return }
 
-        guard await adoptUnboundEntries(for: account) else {
+        switch await adoptUnboundEntries(for: account) {
+        case .stopped:
+            return
+        case .serverUnavailable:
             scheduleRetry()
             return
+        default:
+            break
         }
 
         for entry in await entries(of: account) {
             guard canSync(as: account) else { return }
 
-            switch await outcome(for: entry.change) {
+            switch await outcome(for: entry.change, account: account) {
             case .serverUnavailable:
                 logger.warning("Pending change sync stopped, server unavailable")
                 scheduleRetry()
                 return
-            case .signedOut:
-                logger.warning("Pending change sync stopped, session is no longer valid")
+            case .stopped:
+                logger.warning("Pending change sync stopped, session or connection changed")
                 return
             case .keep:
                 continue
+            case .retryLater:
+                scheduleRetry()
             case .discard:
                 logger.error("Discarding pending change for bookmark \(entry.change.bookmarkId) after a permanent server error")
                 await deleteIfUnchanged(entry, account: account)
@@ -214,25 +222,29 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
 
     /// Entries from before they were bound to an account. Bookmark ids are unique across servers,
     /// so an entry belongs to this account if the account has the bookmark. All others stay.
-    /// Returns false when the server could not be asked.
-    private func adoptUnboundEntries(for account: String) async -> Bool {
+    private func adoptUnboundEntries(for account: String) async -> SyncOutcome {
         let context = coreDataManager.context
         let bookmarkIds = await context.perform {
             ((try? context.fetch(Self.fetchRequest(account: nil))) ?? []).compactMap(\.bookmarkId)
         }
 
         for bookmarkId in bookmarkIds {
-            guard canSync(as: account) else { return true }
+            guard canSync(as: account) else { return .stopped }
             do {
                 _ = try await bookmarksRepository.fetchBookmark(id: bookmarkId)
             } catch {
-                if classify(error) == .serverUnavailable { return false }
+                switch classify(error) {
+                case .stopped: return .stopped
+                case .serverUnavailable: return .serverUnavailable
+                case .retryLater: scheduleRetry()
+                default: break
+                }
                 continue
             }
-            guard canSync(as: account) else { return true }
+            guard canSync(as: account) else { return .stopped }
             await bind(bookmarkId: bookmarkId, to: account)
         }
-        return true
+        return .success
     }
 
     private func bind(bookmarkId: String, to account: String) async {
@@ -249,13 +261,15 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
 
     // MARK: - Sending
 
-    private func outcome(for change: PendingBookmarkChange) async -> SyncOutcome {
-        let first = await send(change)
+    private func outcome(for change: PendingBookmarkChange, account: String) async -> SyncOutcome {
+        let first = await send(change, account: account)
         guard first == .discard else { return first }
         // A proxy answers 404 as well while Readeck is down. Only trust the rejection
         // if Readeck itself is there and rejects the change again.
         guard await isReadeckAnswering() else { return .serverUnavailable }
-        return await send(change)
+        let second = await send(change, account: account)
+        // Another account's rejection says nothing about this change.
+        return second == .discard && !canSync(as: account) ? .stopped : second
     }
 
     private func isReadeckAnswering() async -> Bool {
@@ -267,7 +281,7 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
         }
     }
 
-    private func send(_ change: PendingBookmarkChange) async -> SyncOutcome {
+    private func send(_ change: PendingBookmarkChange, account: String) async -> SyncOutcome {
         do {
             var serverProgress: Int?
             if change.readProgress != nil, !change.overridesServerProgress {
@@ -276,6 +290,8 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
             // Nothing left to send once the max-rule drops the only queued field.
             guard let request = change.updateRequest(serverProgress: serverProgress) else { return .success }
 
+            // The account may have changed since the pass started or while the progress was fetched.
+            guard canSync(as: account) else { return .stopped }
             try await bookmarksRepository.updateBookmark(id: change.bookmarkId, updateRequest: request)
             return .success
         } catch {
@@ -290,19 +306,21 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
             return classify(statusCode: statusCode)
         case .invalidResponse:
             return .serverUnavailable
-        case .invalidURL, .endpointNotAvailable, nil:
+        case .invalidURL, .endpointNotAvailable:
             return .keep
+        case nil:
+            return .retryLater
         }
     }
 
     private func classify(statusCode: Int) -> SyncOutcome {
         switch statusCode {
-        case 401: .signedOut
+        case 401: .stopped
         case 403: .keep
         case 408, 429: .serverUnavailable
         case 400..<500: .discard
         case _ where API.recoverableGatewayStatusCodes.contains(statusCode): .serverUnavailable
-        default: .keep
+        default: .retryLater
         }
     }
 

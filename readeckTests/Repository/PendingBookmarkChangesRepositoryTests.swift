@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 import CoreData
+import Synchronization
 @preconcurrency import Combine
 @testable import readeck
 
@@ -292,6 +293,59 @@ struct PendingBookmarkChangesRepositoryTests {
         #expect(server.updateCalls.count == 3)
     }
 
+    @Test("A passing server error is retried without any other trigger", arguments: [500, 530])
+    func retriesAfterServerError(statusCode: Int) async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT(retryInterval: .milliseconds(20))
+        server.onUpdate = { [unowned server] _, _ in
+            if server.updateCalls.count == 1 { throw APIError.serverError(statusCode) }
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+        try await waitUntilSent(sut)
+
+        #expect(await sut.pendingCount() == 0)
+    }
+
+    @Test("An HTML page instead of the reading progress is retried without any other trigger")
+    func retriesAfterHTMLPageForProgress() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT(retryInterval: .milliseconds(20))
+        let fetchCount = Mutex(0)
+        server.onFetchBookmark = { _ in
+            let count = fetchCount.withLock { $0 += 1; return $0 }
+            return count == 1 ? try JSONDecoder().decode(NoBookmark.self, from: Data("<html>".utf8)).detail : .empty
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.progress(30, anchor: nil)), in: coreDataManager.context)
+
+        await sut.sync()
+        try await waitUntilSent(sut)
+
+        #expect(await sut.pendingCount() == 0)
+    }
+
+    @Test("A missing permission does not start the retries")
+    func forbiddenIsNotRetried() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT(retryInterval: .milliseconds(20))
+        server.onUpdate = { _, _ in throw APIError.serverError(403) }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+        try await Task.sleep(for: .milliseconds(300))
+
+        #expect(server.updateCalls.count == 1)
+        #expect(await sut.pendingCount() == 1)
+    }
+
+    private struct NoBookmark: Decodable {
+        var detail: BookmarkDetail { .empty }
+    }
+
+    private func waitUntilSent(_ sut: PendingBookmarkChangesRepository) async throws {
+        for _ in 0..<200 where await sut.pendingCount() > 0 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
     // MARK: - Accounts
 
     @Test("Changes stay with their account through a sign-out and a different login")
@@ -312,6 +366,60 @@ struct PendingBookmarkChangesRepositoryTests {
         #expect(await sut.pendingCount() == 1)
         await sut.sync()
         #expect(server.updateCalls.map(\.request.addLabels) == [["private"]])
+    }
+
+    @Test("A login to another account while the progress is fetched sends nothing to it")
+    func accountSwitchDuringProgressFetch() async throws {
+        let accounts = StubAccountProvider(account)
+        let (sut, server, coreDataManager) = makeSyncSUT(accountProvider: accounts)
+        server.onFetchBookmark = { _ in
+            accounts.account = "me@https://b.example"
+            return .empty
+        }
+        let change = PendingBookmarkChange(bookmarkId: "bm1").merging(.progress(30, anchor: nil)).merging(.addLabels(["private"]))
+        try seed(change, in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(server.updateCalls.isEmpty)
+        accounts.account = account
+        #expect(await sut.pendingCount() == 1)
+    }
+
+    @Test("A login to another account during a rejected request keeps the change", arguments: [1, 2])
+    func accountSwitchDuringRejectedRequest(switchAtCall: Int) async throws {
+        let accounts = StubAccountProvider(account)
+        let (sut, server, coreDataManager) = makeSyncSUT(accountProvider: accounts)
+        server.onUpdate = { [unowned server] _, _ in
+            if server.updateCalls.count == switchAtCall { accounts.account = "me@https://b.example" }
+            throw APIError.serverError(404)
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm1").merging(.addLabels(["private"])), in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(server.updateCalls.count == switchAtCall)
+        accounts.account = account
+        #expect(await sut.pendingCount() == 1)
+    }
+
+    @Test("An expired session stops asking for entries without an account")
+    func expiredSessionStopsAdoption() async throws {
+        let (sut, server, coreDataManager) = makeSyncSUT()
+        let fetchCount = Mutex(0)
+        server.onFetchBookmark = { _ in
+            fetchCount.withLock { $0 += 1 }
+            throw APIError.serverError(401)
+        }
+        for id in ["bm1", "bm2", "bm3"] {
+            try seed(PendingBookmarkChange(bookmarkId: id).merging(.archive(true)), account: nil, in: coreDataManager.context)
+        }
+        try seed(PendingBookmarkChange(bookmarkId: "bm4").merging(.archive(true)), in: coreDataManager.context)
+
+        await sut.sync()
+
+        #expect(fetchCount.withLock { $0 } == 1)
+        #expect(server.updateCalls.isEmpty)
     }
 
     @Test("Two accounts can change the same bookmark id without touching each other's entry")

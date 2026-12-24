@@ -14,7 +14,11 @@ final class BookmarksViewModel {
     private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
     private let logger = Logger.viewModel
 
-    var bookmarks: BookmarksPage?
+    var bookmarks: BookmarksPage? {
+        didSet { updateKnownOrder() }
+    }
+    /// Order of the rows, including those that only dropped out since.
+    @ObservationIgnored private var knownOrder: [String] = []
     var isLoading = false
     var isInitialLoading = true
     var errorMessage: String?
@@ -126,6 +130,21 @@ final class BookmarksViewModel {
                 }
             }
             .store(in: &cancellables)
+    }
+
+    private func updateKnownOrder() {
+        let ids = bookmarks?.bookmarks.map(\.id) ?? []
+        let visible = Set(ids)
+        if knownOrder.filter(visible.contains) != ids {
+            knownOrder = ids
+        }
+    }
+
+    /// The listed ids. The open article keeps its place even if its row is gone,
+    /// e.g. after it was removed from Favorites in the reader.
+    func bookmarkIds(keeping openId: String?) -> [String] {
+        let visible = Set(bookmarks?.bookmarks.map(\.id) ?? [])
+        return knownOrder.filter { visible.contains($0) || $0 == openId }
     }
 
     /// Offline or with a dead server the list can't be reloaded, so changes go onto the loaded rows.
