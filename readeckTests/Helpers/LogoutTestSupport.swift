@@ -3,13 +3,18 @@ import Foundation
 @testable import readeck
 
 final class RecordingOfflineCacheSyncUseCase: POfflineCacheSyncUseCase, @unchecked Sendable {
-    private(set) var stopCount = 0
+    @MainActor private(set) var isStopped = false
 
     var isSyncing: AnyPublisher<Bool, Never> { Just(false).eraseToAnyPublisher() }
     var syncProgress: AnyPublisher<String?, Never> { Just(nil).eraseToAnyPublisher() }
 
     func syncOfflineArticles(settings: OfflineSettings) async {}
-    func stopSync() async { stopCount += 1 }
+    @MainActor
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows {
+        isStopped = true
+        defer { isStopped = false }
+        try await operation()
+    }
     func getCachedArticlesCount() -> Int { 0 }
     func getCacheSize() -> String { "0 KB" }
 }
@@ -32,10 +37,12 @@ final class ConfigurableOfflineBookmarkSyncUseCase: POfflineBookmarkSyncUseCase,
 
 final class RecordingAccountDataRepository: PAccountDataRepository, @unchecked Sendable {
     var error: Error?
+    var onDelete: () -> Void = {}
     private(set) var deletions: [Bool] = []
 
     func deleteAccountData(includingUnsentChanges: Bool) async throws {
         deletions.append(includingUnsentChanges)
+        onDelete()
         if let error { throw error }
     }
 }

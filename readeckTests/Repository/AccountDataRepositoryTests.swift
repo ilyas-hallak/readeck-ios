@@ -27,7 +27,11 @@ struct AccountDataRepositoryTests {
                 bookmark.htmlContent = "<p>secret</p>"
             }
             TagEntity(context: context).name = "label"
-            ArticleURLEntity(context: context).url = "https://example.com"
+            for account in [nil, "a", "b"] {
+                let article = ArticleURLEntity(context: context)
+                article.url = "https://example.com"
+                article.account = account
+            }
             for account in ["a", "b"] {
                 let change = PendingBookmarkChangeEntity(context: context)
                 change.account = account
@@ -55,6 +59,13 @@ struct AccountDataRepositoryTests {
         }
     }
 
+    private func accountsWithOfflineBookmarks() async throws -> [String] {
+        let context = coreDataManager.newBackgroundContext()
+        return try await context.perform {
+            try context.fetch(ArticleURLEntity.fetchRequest()).map { $0.account ?? "none" }.sorted()
+        }
+    }
+
     @Test("Deletes the account's data, but not app settings or another account's changes")
     func deletesEverythingOfTheAccount() async throws {
         try await seed()
@@ -63,7 +74,7 @@ struct AccountDataRepositoryTests {
 
         #expect(try await count("BookmarkEntity") == 0)
         #expect(try await count("TagEntity") == 0)
-        #expect(try await count("ArticleURLEntity") == 0)
+        #expect(try await accountsWithOfflineBookmarks() == ["b"])
         #expect(try await accountsWithChanges() == ["b"])
         #expect(urlCache.cachedResponse(for: cachedRequest) == nil)
 
@@ -83,7 +94,8 @@ struct AccountDataRepositoryTests {
         try await makeSUT(account: "a").deleteAccountData(includingUnsentChanges: false)
 
         #expect(try await count("BookmarkEntity") == 0)
-        #expect(try await count("ArticleURLEntity") == 1)
+        // The one without an account now belongs to the account that signed out.
+        #expect(try await accountsWithOfflineBookmarks() == ["a", "a", "b"])
         #expect(try await accountsWithChanges() == ["a", "b"])
     }
 }

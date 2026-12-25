@@ -190,9 +190,9 @@ class TestCoreDataManager {
 class TestableOfflineSyncManager: OfflineSyncManager, @unchecked Sendable {
     let mockCoreDataManager: TestCoreDataManager
 
-    init(api: PAPI, coreDataManager: TestCoreDataManager, retryBackoffBaseSeconds: Double = 0) {
+    init(api: PAPI, accountProvider: PCurrentAccountProvider = StubAccountProvider("a"), coreDataManager: TestCoreDataManager, retryBackoffBaseSeconds: Double = 0) {
         self.mockCoreDataManager = coreDataManager
-        super.init(api: api, retryBackoffBaseSeconds: retryBackoffBaseSeconds)
+        super.init(api: api, accountProvider: accountProvider, retryBackoffBaseSeconds: retryBackoffBaseSeconds)
     }
 
     override func getOfflineBookmarks() -> [ArticleURLEntity] {

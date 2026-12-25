@@ -113,13 +113,46 @@ final class SettingsServerViewModelTests {
 
     @Test("a confirmed logout stops the offline sync and discards unsent changes")
     func confirmedLogout() async {
+        var wasSyncStopped = false
+        factory.mockLogout.onExecute = { [factory] in
+            wasSyncStopped = factory.mockOfflineCacheSync.isStopped
+        }
         let viewModel = makeViewModel()
 
         await viewModel.logout()
 
-        #expect(factory.mockOfflineCacheSync.stopCount == 1)
-        #expect(factory.mockLogout.discardedUnsentChanges == true)
+        #expect(wasSyncStopped)
+        #expect(factory.mockLogout.discardedUnsentChanges == [true])
         #expect(viewModel.errorMessage == nil)
+    }
+
+    @Test("a change that arrives while the confirmation is open is not deleted without a warning")
+    func changeArrivesDuringConfirmation() async {
+        let viewModel = makeViewModel()
+        await viewModel.prepareLogout()
+        viewModel.isConfirmingLogout = false
+        factory.mockOfflineBookmarkSync.count = 1
+
+        await viewModel.logout()
+
+        #expect(factory.mockLogout.executeCalled == false)
+        #expect(viewModel.unsentChangesCount == 1)
+        #expect(viewModel.isConfirmingLogout)
+
+        await viewModel.logout()
+        #expect(factory.mockLogout.discardedUnsentChanges == [true])
+    }
+
+    @Test("nothing is asked or deleted once an expired session signed the user out")
+    func sessionExpiresWhilePreparing() async {
+        factory.mockSettingsRepository.hasFinishedSetup = false
+        let viewModel = makeViewModel()
+
+        await viewModel.prepareLogout()
+        await viewModel.logout()
+
+        #expect(viewModel.isConfirmingLogout == false)
+        #expect(factory.mockLogout.executeCalled == false)
     }
 
     @Test("a failed logout is reported and can be tried again")

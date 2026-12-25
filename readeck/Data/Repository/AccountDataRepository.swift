@@ -27,16 +27,18 @@ final class AccountDataRepository: PAccountDataRepository {
                 try Self.deleteAll(entity, in: context)
             }
             if includingUnsentChanges {
-                try Self.deleteAll("ArticleURLEntity", in: context)
+                try Self.deleteAll("ArticleURLEntity", where: ArticleURLEntity.ownedPredicate(account: account), in: context)
                 // Another account's changes stay, nobody was asked about those.
                 if let account {
                     try Self.deleteAll("PendingBookmarkChangeEntity", where: NSPredicate(format: "account == %@", account), in: context)
                 }
+            } else if let account {
+                try Self.bindOfflineBookmarks(to: account, in: context)
             }
             try Self.resetLastSyncDate(in: context)
         }
 
-        // Holds server answers, so article texts and lists as well.
+        // The URL cache holds server answers, so article texts and lists as well.
         urlCache.removeAllCachedResponses()
     }
 
@@ -54,6 +56,14 @@ final class AccountDataRepository: PAccountDataRepository {
                 context.reset()
             }
         }
+    }
+
+    /// Otherwise the next account would send them as its own.
+    private static func bindOfflineBookmarks(to account: String, in context: NSManagedObjectContext) throws {
+        let request: NSFetchRequest<ArticleURLEntity> = ArticleURLEntity.fetchRequest()
+        request.predicate = NSPredicate(format: "account == nil")
+        try context.fetch(request).forEach { $0.account = account }
+        if context.hasChanges { try context.save() }
     }
 
     /// Otherwise the next account's first sync would count as done.

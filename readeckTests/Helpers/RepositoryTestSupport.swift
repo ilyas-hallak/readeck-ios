@@ -200,7 +200,8 @@ final class RecordingSettingsRepository: PSettingsRepository, @unchecked Sendabl
     func getCacheSize() async throws -> UInt { 0 }
     func getMaxCacheSize() async throws -> UInt { 200 * 1024 * 1024 }
     func updateMaxCacheSize(_ sizeInBytes: UInt) async throws {}
-    func clearCache() async throws {}
+    private(set) var clearCacheCount = 0
+    func clearCache() async throws { clearCacheCount += 1 }
     func applyCacheSizeLimit() async throws {}
 }
 

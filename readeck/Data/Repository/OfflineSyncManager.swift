@@ -13,13 +13,21 @@ open class OfflineSyncManager: ObservableObject, @unchecked Sendable {
     @Published var isSyncing = false
     @Published var syncStatus: String?
 
-    private let coreDataManager = CoreDataManager.shared
+    private let coreDataManager: CoreDataManager
     private let api: PAPI
+    private let accountProvider: PCurrentAccountProvider
     private let logger = Logger.sync
     private let retryBackoffBaseSeconds: Double
 
-    init(api: PAPI, retryBackoffBaseSeconds: Double = 2.0) {
+    init(
+        api: PAPI,
+        accountProvider: PCurrentAccountProvider,
+        coreDataManager: CoreDataManager = .shared,
+        retryBackoffBaseSeconds: Double = 2.0
+    ) {
         self.api = api
+        self.accountProvider = accountProvider
+        self.coreDataManager = coreDataManager
         self.retryBackoffBaseSeconds = retryBackoffBaseSeconds
     }
 
@@ -31,6 +39,7 @@ open class OfflineSyncManager: ObservableObject, @unchecked Sendable {
             syncStatus = "Syncing bookmarks with server..."
         }
 
+        let account = accountProvider.currentAccount()
         let offlineBookmarks = getOfflineBookmarks()
 
         guard !offlineBookmarks.isEmpty else {
@@ -82,6 +91,8 @@ open class OfflineSyncManager: ObservableObject, @unchecked Sendable {
                             try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                         }
                     }
+                    // After a sign-out the rest would go to the next account.
+                    guard accountProvider.currentAccount() == account else { throw CancellationError() }
                     _ = try await api.createBookmark(createRequest: dto)
                     deleteOfflineBookmark(bookmark)
                     successCount += 1
@@ -135,6 +146,7 @@ open class OfflineSyncManager: ObservableObject, @unchecked Sendable {
     open func getOfflineBookmarks() -> [ArticleURLEntity] {
         do {
             let fetchRequest: NSFetchRequest<ArticleURLEntity> = ArticleURLEntity.fetchRequest()
+            fetchRequest.predicate = ArticleURLEntity.ownedPredicate(account: accountProvider.currentAccount())
             return try coreDataManager.context.safeFetch(fetchRequest)
         } catch {
             logger.error("Failed to fetch offline bookmarks: \(error)")

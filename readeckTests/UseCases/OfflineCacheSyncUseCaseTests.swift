@@ -185,12 +185,17 @@ struct OfflineCacheSyncUseCaseTests {
 
         let sync = Task { await useCase.syncOfflineArticles(settings: settings(limit: 50)) }
         for await _ in started { break }
-        await useCase.stopSync()
-
-        try await cache.clearCache()
+        try await useCase.withSyncStopped {
+            try await cache.clearCache()
+            // For example "Sync Now" while the logout is still running.
+            await useCase.syncOfflineArticles(settings: settings(limit: 50))
+        }
         await sync.value
         #expect(try await cache.cachedArticleIds().isEmpty)
         #expect(server.requestedArticles.count < 50)
+
+        await useCase.syncOfflineArticles(settings: settings(limit: 50))
+        #expect(try await cache.cachedArticleIds().count == 50)
     }
 
     @Test("An expired session stops the sync at once", .timeLimit(.minutes(1)))

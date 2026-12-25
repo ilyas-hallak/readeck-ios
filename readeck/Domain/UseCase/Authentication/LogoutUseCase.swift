@@ -41,6 +41,8 @@ final class LogoutUseCase: PLogoutUseCase {
         await speechQueue.clear()
 
         try await authRepository.logout()
+        // Revoking the token takes a moment, answers that arrived meanwhile were stored again.
+        try? await accountDataRepository.deleteAccountData(includingUnsentChanges: false)
         await badgeService.setBadgeCount(0)
         try await settingsRepository.saveHasFinishedSetup(false)
     }

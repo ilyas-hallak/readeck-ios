@@ -5,9 +5,11 @@ final class OfflineBookmarkManager: Sendable {
     static let shared = OfflineBookmarkManager()
 
     private let coreDataManager: CoreDataManager
+    private let accountProvider: PCurrentAccountProvider
 
-    init(coreDataManager: CoreDataManager = .shared) {
+    init(coreDataManager: CoreDataManager = .shared, accountProvider: PCurrentAccountProvider = KeychainAccountProvider()) {
         self.coreDataManager = coreDataManager
+        self.accountProvider = accountProvider
     }
 
     // MARK: - Core Data Stack for Share Extension
@@ -20,6 +22,7 @@ final class OfflineBookmarkManager: Sendable {
 
     func saveOfflineBookmark(url: String, title: String = "", tags: [String] = [], html: String? = nil) -> Bool {
         let tagsString = tags.joined(separator: ",")
+        let account = accountProvider.currentAccount()
 
         do {
             try context.safePerform { [weak self] in
@@ -27,11 +30,15 @@ final class OfflineBookmarkManager: Sendable {
 
                 // Check if URL already exists offline
                 let fetchRequest: NSFetchRequest<ArticleURLEntity> = ArticleURLEntity.fetchRequest()
-                fetchRequest.predicate = NSPredicate(format: "url == %@", url)
+                fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                    NSPredicate(format: "url == %@", url),
+                    ArticleURLEntity.ownedPredicate(account: account)
+                ])
 
                 let existingEntities = try self.context.fetch(fetchRequest)
                 if let existingEntity = existingEntities.first {
                     // Update existing entry
+                    existingEntity.account = account
                     existingEntity.tags = tagsString
                     existingEntity.title = title
                     existingEntity.html = html
@@ -39,6 +46,7 @@ final class OfflineBookmarkManager: Sendable {
                     // Create new entry
                     let entity = ArticleURLEntity(context: self.context)
                     entity.id = UUID()
+                    entity.account = account
                     entity.url = url
                     entity.title = title
                     entity.tags = tagsString

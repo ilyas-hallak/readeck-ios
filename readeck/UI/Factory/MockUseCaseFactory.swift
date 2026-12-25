@@ -437,7 +437,9 @@ final class MockOfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
 
     func syncOfflineArticles(settings: OfflineSettings) async {}
 
-    func stopSync() async {}
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows {
+        try await operation()
+    }
 
     func getCachedArticlesCount() -> Int {
         0

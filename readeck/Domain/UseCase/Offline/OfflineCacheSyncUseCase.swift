@@ -17,8 +17,9 @@ protocol POfflineCacheSyncUseCase: Sendable {
     var syncProgress: AnyPublisher<String?, Never> { get }
 
     func syncOfflineArticles(settings: OfflineSettings) async
-    /// Returns once nothing is written to the cache any more.
-    func stopSync() async
+    /// Stops a running sync and lets no new one start until `operation` is done.
+    @MainActor
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows
     func getCachedArticlesCount() -> Int
     func getCacheSize() -> String
 }
@@ -58,6 +59,7 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     private let pendingChangesRepository: PPendingBookmarkChangesRepository
     private let retryDelay: Duration
     @MainActor private var syncTask: Task<Void, Never>?
+    @MainActor private var stopCount = 0
 
     // MARK: - Published State
 
@@ -98,6 +100,10 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
             Logger.sync.info("Offline sync skipped: disabled in settings")
             return
         }
+        guard stopCount == 0 else {
+            Logger.sync.info("Offline sync skipped: signing out")
+            return
+        }
         guard !_isSyncingSubject.value else {
             Logger.sync.info("Offline sync skipped: already running")
             return
@@ -112,9 +118,12 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     }
 
     @MainActor
-    func stopSync() async {
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows {
+        stopCount += 1
+        defer { stopCount -= 1 }
         syncTask?.cancel()
         await syncTask?.value
+        try await operation()
     }
 
     @MainActor

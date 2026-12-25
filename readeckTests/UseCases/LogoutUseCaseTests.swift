@@ -24,11 +24,24 @@ struct LogoutUseCaseTests {
     func removesAccountData(discardingUnsentChanges: Bool) async throws {
         try await makeSUT().execute(discardingUnsentChanges: discardingUnsentChanges)
 
-        #expect(accountDataRepository.deletions == [discardingUnsentChanges])
+        // Again after the token was revoked, but then never the unsent changes.
+        #expect(accountDataRepository.deletions == [discardingUnsentChanges, false])
+        #expect(settingsRepository.clearCacheCount == 1)
         #expect(await speechQueue.clearCount == 1)
         #expect(badgeService.badgeCount == 0)
         #expect(authRepository.logoutCallCount == 1)
         #expect(settingsRepository.hasFinishedSetup == false)
+    }
+
+    @Test("The data is deleted before and after the credentials are cleared")
+    func deletesAroundTheLogout() async throws {
+        var steps: [String] = []
+        accountDataRepository.onDelete = { steps.append("delete") }
+        authRepository.onLogout = { steps.append("logout") }
+
+        try await makeSUT().execute(discardingUnsentChanges: true)
+
+        #expect(steps == ["delete", "logout", "delete"])
     }
 
     @Test("The user stays signed in when the data could not be deleted")

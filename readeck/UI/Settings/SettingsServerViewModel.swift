@@ -141,7 +141,8 @@ final class SettingsServerViewModel {
             await offlineBookmarkSyncUseCase.syncOfflineBookmarks()
             unsentChangesCount = await countUnsentChanges()
         }
-        isConfirmingLogout = true
+        // Sending may have found the session expired, then the user is signed out already.
+        isConfirmingLogout = hasFinishedSetup
     }
 
     private func countUnsentChanges() async -> Int {
@@ -149,13 +150,22 @@ final class SettingsServerViewModel {
     }
 
     func logout() async {
-        guard logoutStep == nil else { return }
+        guard logoutStep == nil, hasFinishedSetup else { return }
         logoutStep = .loggingOut
         defer { logoutStep = nil }
 
+        // More can be waiting by now, for example from the share extension.
+        let currentCount = await countUnsentChanges()
+        guard currentCount <= unsentChangesCount else {
+            unsentChangesCount = currentCount
+            isConfirmingLogout = true
+            return
+        }
+
         do {
-            await offlineCacheSyncUseCase.stopSync()
-            try await logoutUseCase.execute(discardingUnsentChanges: true)
+            try await offlineCacheSyncUseCase.withSyncStopped {
+                try await logoutUseCase.execute(discardingUnsentChanges: true)
+            }
             isLoggedIn = false
             successMessage = "Logged out"
             NotificationCenter.default.post(name: .setupStatusChanged, object: nil)

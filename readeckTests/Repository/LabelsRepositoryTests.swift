@@ -13,10 +13,12 @@ import CoreData
 @Suite("LabelsRepository Tests")
 struct LabelsRepositoryTests {
 
+    private let accounts = StubAccountProvider("a")
+
     private func makeRepository() -> (LabelsRepository, StubAPI, CoreDataManager) {
         let api = StubAPI()
         let coreData = CoreDataManager.inMemory()
-        return (LabelsRepository(api: api, coreDataManager: coreData), api, coreData)
+        return (LabelsRepository(api: api, accountProvider: accounts, coreDataManager: coreData), api, coreData)
     }
 
     /// Deliberately the async variant of `perform`: `performAndWait` would block the
@@ -135,5 +137,21 @@ struct LabelsRepositoryTests {
         let labels = try await repository.getLabels()
 
         #expect(labels.map(\.name) == ["swift"])
+    }
+
+    @Test("Labels that arrive after a sign-out are not stored", arguments: [true, false])
+    func getLabelsIgnoresAnswerAfterSignOut(signsOut: Bool) async throws {
+        let (repository, api, coreData) = makeRepository()
+        api.getBookmarkLabelsHandler = { [accounts] in
+            if signsOut { accounts.account = nil }
+            return [BookmarkLabelDto(name: "private", count: 1, href: "/private")]
+        }
+
+        _ = try await repository.getLabels()
+
+        for _ in 0..<30 where try await fetchTags(coreData).isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await fetchTags(coreData).isEmpty == signsOut)
     }
 }

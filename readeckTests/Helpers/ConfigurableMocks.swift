@@ -204,17 +204,20 @@ class ConfigurableLogoutUseCase: PLogoutUseCase, @unchecked Sendable {
     var result: Result<Void, Error> = .success(())
     var executeCount = 0
     var executeCalled: Bool { executeCount > 0 }
-    private(set) var discardedUnsentChanges: Bool?
+    private(set) var discardedUnsentChanges: [Bool] = []
+    var onExecute: @MainActor () -> Void = {}
 
     func execute(discardingUnsentChanges: Bool) async throws {
         executeCount += 1
-        discardedUnsentChanges = discardingUnsentChanges
+        discardedUnsentChanges.append(discardingUnsentChanges)
+        await onExecute()
         try result.get()
     }
 }
 
 final class ConfigurableAuthRepository: PAuthRepository, @unchecked Sendable {
     var logoutError: Error?
+    var onLogout: () -> Void = {}
     private(set) var logoutCallCount = 0
 
     func login(endpoint: String, username: String, password: String) async throws -> User {
@@ -223,6 +226,7 @@ final class ConfigurableAuthRepository: PAuthRepository, @unchecked Sendable {
 
     func logout() async throws {
         logoutCallCount += 1
+        onLogout()
         if let logoutError { throw logoutError }
     }
 
