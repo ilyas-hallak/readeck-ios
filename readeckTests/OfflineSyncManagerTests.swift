@@ -217,6 +217,48 @@ struct OfflineSyncManagerTests {
         #expect(mockAPI.createBookmarkCalls[0].0.labels == nil)
     }
 
+    // MARK: - Accounts
+
+    @Test("Bookmarks of another account are neither counted nor sent")
+    func otherAccountsBookmarksStay() async throws {
+        let coreData = CoreDataManager.inMemory()
+        for account in [nil, "a", "b"] {
+            let entity = ArticleURLEntity(context: coreData.context)
+            entity.url = "https://example.com/\(account ?? "none")"
+            entity.account = account
+        }
+        try coreData.context.save()
+        let api = TestMockAPI()
+        api.createBookmarkResults = Array(repeating: .success(mockSuccessResponse()), count: 3)
+        let syncManager = OfflineSyncManager(api: api, accountProvider: StubAccountProvider("a"), coreDataManager: coreData)
+
+        #expect(syncManager.getOfflineBookmarksCount() == 2)
+        await syncManager.syncOfflineBookmarks()
+
+        #expect(Set(api.createBookmarkCalls.map(\.0.url)) == ["https://example.com/none", "https://example.com/a"])
+        #expect(try coreData.context.fetch(ArticleURLEntity.fetchRequest()).map(\.account) == ["b"])
+    }
+
+    @Test("Nothing more is sent once the account changed during the sync")
+    func stopsWhenAccountChanges() async {
+        let accounts = ChangingAccountProvider()
+        let api = TestMockAPI()
+        let coreData = TestCoreDataManager()
+        _ = coreData.createTestBookmark(url: "https://example.com/1", title: "1")
+        api.createBookmarkResults = [.success(mockSuccessResponse())]
+        let syncManager = TestableOfflineSyncManager(api: api, accountProvider: accounts, coreDataManager: coreData)
+
+        await syncManager.syncOfflineBookmarks()
+
+        #expect(api.createBookmarkCalls.isEmpty)
+        #expect(coreData.fetchAllBookmarks().count == 1)
+    }
+
+    /// Another account on every call.
+    private final class ChangingAccountProvider: PCurrentAccountProvider {
+        func currentAccount() -> String? { UUID().uuidString }
+    }
+
     // MARK: - Test Helpers
 
     private func createTestEnvironment() -> (TestableOfflineSyncManager, TestMockAPI, TestCoreDataManager) {

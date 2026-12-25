@@ -9,6 +9,10 @@ final class SettingsServerViewModel {
 
     private let loginUseCase: PLoginUseCase
     private let logoutUseCase: PLogoutUseCase
+    private let offlineCacheSyncUseCase: POfflineCacheSyncUseCase
+    private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
+    private let offlineBookmarkSyncUseCase: POfflineBookmarkSyncUseCase
+    private let checkServerReachabilityUseCase: PCheckServerReachabilityUseCase
     private let saveServerSettingsUseCase: PSaveServerSettingsUseCase
     private let loadSettingsUseCase: PLoadSettingsUseCase
     private let detectLoginMethodUseCase: PDetectLoginMethodUseCase
@@ -22,6 +26,16 @@ final class SettingsServerViewModel {
     var password = ""
     var isLoading = false
     var isLoggedIn = false
+
+    // MARK: - Logout
+    enum LogoutStep {
+        case sendingChanges
+        case loggingOut
+    }
+
+    private(set) var logoutStep: LogoutStep?
+    private(set) var unsentChangesCount = 0
+    var isConfirmingLogout = false
 
     // MARK: - OAuth Support
     /// Set when the password login hit a server that has no password login.
@@ -45,6 +59,10 @@ final class SettingsServerViewModel {
     init(_ factory: UseCaseFactory = DefaultUseCaseFactory.shared) {
         self.loginUseCase = factory.makeLoginUseCase()
         self.logoutUseCase = factory.makeLogoutUseCase()
+        self.offlineCacheSyncUseCase = factory.makeOfflineCacheSyncUseCase()
+        self.syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
+        self.offlineBookmarkSyncUseCase = factory.makeOfflineBookmarkSyncUseCase()
+        self.checkServerReachabilityUseCase = factory.makeCheckServerReachabilityUseCase()
         self.saveServerSettingsUseCase = factory.makeSaveServerSettingsUseCase()
         self.loadSettingsUseCase = factory.makeLoadSettingsUseCase()
         self.detectLoginMethodUseCase = factory.makeDetectLoginMethodUseCase()
@@ -111,14 +129,48 @@ final class SettingsServerViewModel {
         }
     }
 
+    /// Sends what is still waiting, so the confirmation only warns about what would really be lost.
+    func prepareLogout() async {
+        guard logoutStep == nil else { return }
+        logoutStep = .sendingChanges
+        defer { logoutStep = nil }
+
+        unsentChangesCount = await countUnsentChanges()
+        if unsentChangesCount > 0, await checkServerReachabilityUseCase.execute() {
+            await syncPendingBookmarkChangesUseCase.sync()
+            await offlineBookmarkSyncUseCase.syncOfflineBookmarks()
+            unsentChangesCount = await countUnsentChanges()
+        }
+        // Sending may have found the session expired, then the user is signed out already.
+        isConfirmingLogout = hasFinishedSetup
+    }
+
+    private func countUnsentChanges() async -> Int {
+        await syncPendingBookmarkChangesUseCase.pendingCount() + offlineBookmarkSyncUseCase.getOfflineBookmarksCount()
+    }
+
     func logout() async {
+        guard logoutStep == nil, hasFinishedSetup else { return }
+        logoutStep = .loggingOut
+        defer { logoutStep = nil }
+
+        // More can be waiting by now, for example from the share extension.
+        let currentCount = await countUnsentChanges()
+        guard currentCount <= unsentChangesCount else {
+            unsentChangesCount = currentCount
+            isConfirmingLogout = true
+            return
+        }
+
         do {
-            try await logoutUseCase.execute()
+            try await offlineCacheSyncUseCase.withSyncStopped {
+                try await logoutUseCase.execute(discardingUnsentChanges: true)
+            }
             isLoggedIn = false
             successMessage = "Logged out"
             NotificationCenter.default.post(name: .setupStatusChanged, object: nil)
         } catch {
-            errorMessage = "Error logging out"
+            errorMessage = "Error logging out".localized
         }
     }
 

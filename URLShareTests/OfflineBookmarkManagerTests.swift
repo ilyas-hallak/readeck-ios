@@ -11,9 +11,14 @@ import CoreData
 
 @Suite("OfflineBookmarkManager Tests")
 struct OfflineBookmarkManagerTests {
+    private struct Account: PCurrentAccountProvider {
+        let name: String?
+        func currentAccount() -> String? { name }
+    }
+
     private func makeManager() -> (OfflineBookmarkManager, CoreDataManager) {
         let coreData = TestCoreData.makeManager()
-        return (OfflineBookmarkManager(coreDataManager: coreData), coreData)
+        return (OfflineBookmarkManager(coreDataManager: coreData, accountProvider: Account(name: "a")), coreData)
     }
 
     private func fetchBookmarks(_ coreData: CoreDataManager) async throws -> [ArticleURLEntity] {
@@ -70,6 +75,19 @@ struct OfflineBookmarkManagerTests {
         #expect(entities[0].title == "New")
         #expect(entities[0].tags == "new")
         #expect(entities[0].html == "<p>new</p>")
+    }
+
+    @Test("The same URL saved by two accounts stays two entries")
+    func saveKeepsAccountsApart() async throws {
+        let (manager, coreData) = makeManager()
+        let other = OfflineBookmarkManager(coreDataManager: coreData, accountProvider: Account(name: "b"))
+
+        _ = manager.saveOfflineBookmark(url: "https://example.com/a", title: "A")
+        _ = other.saveOfflineBookmark(url: "https://example.com/a", title: "B")
+
+        let entities = try await fetchBookmarks(coreData)
+        #expect(Set(entities.map(\.account)) == ["a", "b"])
+        #expect(entities.first { $0.account == "a" }?.title == "A")
     }
 
     @Test("saveOfflineBookmark keeps separate entries for different URLs")

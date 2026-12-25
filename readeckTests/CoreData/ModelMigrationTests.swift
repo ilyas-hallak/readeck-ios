@@ -40,7 +40,7 @@ struct ModelMigrationTests {
         return folder.appendingPathComponent("readeck.sqlite")
     }
 
-    @Test("Cached articles survive the update from every older model", arguments: ["readeck", "readeck 2"])
+    @Test("Cached articles survive the update from every older model", arguments: ["readeck", "readeck 2", "readeck 3"])
     func cachedArticleSurvives(modelName: String) throws {
         let url = try makeStoreURL()
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }

@@ -17,6 +17,9 @@ protocol POfflineCacheSyncUseCase: Sendable {
     var syncProgress: AnyPublisher<String?, Never> { get }
 
     func syncOfflineArticles(settings: OfflineSettings) async
+    /// Stops a running sync and lets no new one start until `operation` is done.
+    @MainActor
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows
     func getCachedArticlesCount() -> Int
     func getCacheSize() -> String
 }
@@ -55,6 +58,8 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     private let settingsRepository: PSettingsRepository
     private let pendingChangesRepository: PPendingBookmarkChangesRepository
     private let retryDelay: Duration
+    @MainActor private var syncTask: Task<Void, Never>?
+    @MainActor private var stopCount = 0
 
     // MARK: - Published State
 
@@ -95,12 +100,34 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
             Logger.sync.info("Offline sync skipped: disabled in settings")
             return
         }
+        guard stopCount == 0 else {
+            Logger.sync.info("Offline sync skipped: signing out")
+            return
+        }
         guard !_isSyncingSubject.value else {
             Logger.sync.info("Offline sync skipped: already running")
             return
         }
 
         _isSyncingSubject.send(true)
+        let task = Task { await runSync(settings: settings) }
+        syncTask = task
+        await task.value
+        syncTask = nil
+        _isSyncingSubject.send(false)
+    }
+
+    @MainActor
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows {
+        stopCount += 1
+        defer { stopCount -= 1 }
+        syncTask?.cancel()
+        await syncTask?.value
+        try await operation()
+    }
+
+    @MainActor
+    private func runSync(settings: OfflineSettings) async {
         Logger.sync.info("🔄 Starting offline sync (max: \(settings.articleLimit?.description ?? "all") articles, images: \(settings.saveImages))")
 
         do {
@@ -128,6 +155,9 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
         } catch OfflineSyncError.sessionExpired, OfflineSyncError.noLongerWanted {
             Logger.sync.info("Offline sync stopped: signed out or settings changed")
             _syncProgressSubject.send(nil)
+        } catch where Task.isCancelled {
+            Logger.sync.info("Offline sync cancelled")
+            _syncProgressSubject.send(nil)
         } catch {
             Logger.sync.error("❌ Offline sync failed: \(error.localizedDescription)")
             _syncProgressSubject.send(error is OfflineSyncError ? "❌ \(error.localizedDescription)" : "❌ Sync failed")
@@ -136,8 +166,6 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             _syncProgressSubject.send(nil)
         }
-
-        _isSyncingSubject.send(false)
     }
 
     func getCachedArticlesCount() -> Int {
@@ -210,7 +238,7 @@ final class OfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
 
     /// A large sync can run for an hour, so a sign-out or changed settings have to end it.
     private func isStillWanted(_ settings: OfflineSettings) async throws -> Bool {
-        guard settingsRepository.hasFinishedSetup else { return false }
+        guard !Task.isCancelled, settingsRepository.hasFinishedSetup else { return false }
         let current = try await settingsRepository.loadOfflineSettings()
         return current.enabled
             && current.maxUnreadArticles == settings.maxUnreadArticles

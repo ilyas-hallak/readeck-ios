@@ -178,7 +178,7 @@ final class MockLoginUserCase: PLoginUseCase {
 }
 
 final class MockLogoutUseCase: PLogoutUseCase {
-    func execute() async throws {}
+    func execute(discardingUnsentChanges: Bool) async throws {}
 }
 
 final class MockCreateBookmarkUseCase: PCreateBookmarkUseCase {
@@ -436,6 +436,10 @@ final class MockOfflineCacheSyncUseCase: POfflineCacheSyncUseCase {
     }
 
     func syncOfflineArticles(settings: OfflineSettings) async {}
+
+    func withSyncStopped(_ operation: @MainActor () async throws -> Void) async rethrows {
+        try await operation()
+    }
 
     func getCachedArticlesCount() -> Int {
         0

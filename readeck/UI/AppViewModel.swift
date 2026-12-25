@@ -31,6 +31,7 @@ final class AppViewModel {
     private var reconnectTask: Task<Void, Never>?
     private weak var appSettings: AppSettings?
     private var lastAppStartTagSyncTime: Date?
+    private var isSigningOut = false
     private var cancellables = Set<AnyCancellable>()
     private var notificationObservers: [Any] = []
 
@@ -88,10 +89,18 @@ final class AppViewModel {
     }
 
     private func handleUnauthorizedResponse() async {
+        // Several requests can fail at once, and a late one must not end the next session.
+        guard !isSigningOut, settingsRepository.hasFinishedSetup else { return }
+        isSigningOut = true
+        defer { isSigningOut = false }
+
         Logger.viewModel.info("Handling 401 Unauthorized - logging out user")
 
         do {
-            try await factory.makeLogoutUseCase().execute()
+            // Nobody was asked, so changes that were not sent yet wait for the next sign-in.
+            try await factory.makeOfflineCacheSyncUseCase().withSyncStopped {
+                try await factory.makeLogoutUseCase().execute(discardingUnsentChanges: false)
+            }
             loadSetupStatus()
 
             Logger.viewModel.info("User successfully logged out due to 401 error")

@@ -56,7 +56,13 @@
 "Archive" = "Arkivera";
 "Archive bookmark" = "Arkivera bokmärke";
 "Are you sure you want to delete this bookmark? This action cannot be undone." = "Är du säker på att du vill ta bort detta bokmärke? Denna åtgärd kan inte ångras.";
-"Are you sure you want to log out? This will delete all your login credentials and return you to setup." = "Är du säker på att du vill logga ut? Detta kommer att ta bort alla dina inloggningsuppgifter och skicka dig tillbaka till installation.";
+"Are you sure you want to log out? This removes your login and all saved articles from this device." = "Är du säker på att du vill logga ut? Dina inloggningsuppgifter och alla sparade artiklar tas bort från den här enheten.";
+"1 change could not be sent to the server. It will be lost if you log out." = "1 ändring kunde inte skickas till servern. Den går förlorad om du loggar ut.";
+"%lld changes could not be sent to the server. They will be lost if you log out." = "%lld ändringar kunde inte skickas till servern. De går förlorade om du loggar ut.";
+"Log Out Anyway" = "Logga ut ändå";
+"Sending changes..." = "Skickar ändringar...";
+"Logging out..." = "Loggar ut...";
+"Error logging out" = "Fel vid utloggning";
 "Available tags" = "Tillgängliga taggar";
 "Most used tags" = "Mest använda taggar";
 "Sorted by usage count" = "Sorterad efter användning";

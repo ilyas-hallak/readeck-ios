@@ -56,6 +56,7 @@ final class OfflineCacheRepository: POfflineCacheRepository {
 
             let urls = imageURLs.compactMap { URL(string: $0) }
             await prefetchImagesWithKingfisher(imageURLs: urls)
+            try Task.checkCancellation()
         }
 
         // Then embed images as Base64 in HTML

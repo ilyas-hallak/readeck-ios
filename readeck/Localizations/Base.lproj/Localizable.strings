@@ -54,7 +54,13 @@
 "Archive" = "Archive";
 "Archive bookmark" = "Archive bookmark";
 "Are you sure you want to delete this bookmark? This action cannot be undone." = "Are you sure you want to delete this bookmark? This action cannot be undone.";
-"Are you sure you want to log out? This will delete all your login credentials and return you to setup." = "Are you sure you want to log out? This will delete all your login credentials and return you to setup.";
+"Are you sure you want to log out? This removes your login and all saved articles from this device." = "Are you sure you want to log out? This removes your login and all saved articles from this device.";
+"1 change could not be sent to the server. It will be lost if you log out." = "1 change could not be sent to the server. It will be lost if you log out.";
+"%lld changes could not be sent to the server. They will be lost if you log out." = "%lld changes could not be sent to the server. They will be lost if you log out.";
+"Log Out Anyway" = "Log Out Anyway";
+"Sending changes..." = "Sending changes...";
+"Logging out..." = "Logging out...";
+"Error logging out" = "Error logging out";
 "Available tags" = "Available tags";
 "Cancel" = "Cancel";
 "Undo" = "Undo";

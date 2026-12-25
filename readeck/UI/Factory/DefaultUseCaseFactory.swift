@@ -70,13 +70,15 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     private lazy var infoApiClient: PInfoApiClient = InfoApiClient(tokenProvider: tokenProvider, session: httpSession)
     private lazy var serverInfoRepository: PServerInfoRepository = ServerInfoRepository(apiClient: infoApiClient)
     private lazy var annotationsRepository: PAnnotationsRepository = AnnotationsRepository(api: api)
-    private lazy var labelsRepository: PLabelsRepository = LabelsRepository(api: api)
+    private lazy var labelsRepository: PLabelsRepository = LabelsRepository(api: api, accountProvider: accountProvider)
+    private let accountProvider: PCurrentAccountProvider = KeychainAccountProvider()
+    private lazy var accountDataRepository: PAccountDataRepository = AccountDataRepository(accountProvider: accountProvider)
     private let offlineCacheRepository: POfflineCacheRepository = OfflineCacheRepository()
     private let networkMonitorRepository: PNetworkMonitorRepository = NetworkMonitorRepository()
     private lazy var pendingBookmarkChangesRepository: PPendingBookmarkChangesRepository = PendingBookmarkChangesRepository(
         bookmarksRepository: bookmarksRepository,
         networkMonitorRepository: networkMonitorRepository,
-        accountProvider: KeychainAccountProvider()
+        accountProvider: accountProvider
     )
     // Shared, so the settings screen shows a sync started at launch and none runs twice.
     private lazy var offlineCacheSyncUseCase: POfflineCacheSyncUseCase = OfflineCacheSyncUseCase(
@@ -84,6 +86,11 @@ final class DefaultUseCaseFactory: UseCaseFactory {
         bookmarksRepository: bookmarksRepository,
         settingsRepository: settingsRepository,
         pendingChangesRepository: pendingBookmarkChangesRepository
+    )
+    // Shares the token provider, one of its own would keep the token of a signed-out account.
+    private lazy var offlineSyncManager = OfflineSyncManager(
+        api: API(tokenProvider: tokenProvider, session: httpSession),
+        accountProvider: accountProvider
     )
     private lazy var summarizationRepository: PSummarizationRepository = SummarizationRepository()
     private let appBadgeService: PAppBadgeService = AppBadgeService()
@@ -121,7 +128,13 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeLogoutUseCase() -> PLogoutUseCase {
-        LogoutUseCase(authRepository: authRepository, settingsRepository: settingsRepository)
+        LogoutUseCase(
+            authRepository: authRepository,
+            settingsRepository: settingsRepository,
+            accountDataRepository: accountDataRepository,
+            badgeService: appBadgeService,
+            speechQueue: SpeechQueue.shared
+        )
     }
 
     func makeDeleteBookmarkUseCase() -> PDeleteBookmarkUseCase {
@@ -165,7 +178,7 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeOfflineBookmarkSyncUseCase() -> POfflineBookmarkSyncUseCase {
-        OfflineBookmarkSyncUseCase()
+        OfflineBookmarkSyncUseCase(syncManager: offlineSyncManager)
     }
 
     func makeLoadCardLayoutUseCase() -> PLoadCardLayoutUseCase {

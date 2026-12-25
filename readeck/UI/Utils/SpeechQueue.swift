@@ -49,7 +49,7 @@ extension BookmarkDetail {
 
 @MainActor
 @Observable
-final class SpeechQueue {
+final class SpeechQueue: PSpeechQueue {
     private let logger = Logger.general
     private var queue: [SpeechQueueItem] = []
     private var isProcessing = false

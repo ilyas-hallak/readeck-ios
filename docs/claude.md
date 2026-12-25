@@ -142,6 +142,7 @@ The app uses a sophisticated setup and authentication system:
   - Authentication token (`readeck_token`)
 - Access Group: `8J69P655GN.de.ilyashallak.readeck` for app group sharing
 - Automatic logout on 401 responses via `AppViewModel.handleUnauthorizedResponse()`
+- Signing out deletes the account's local data (articles, labels, images, cached server answers, read-aloud queue, badge) and keeps app settings. A manual logout first tries to send waiting changes and warns about the rest. An automatic one keeps them for the next sign-in
 
 **Device-Specific Navigation:**
 The app automatically adapts its navigation structure based on device type:
@@ -231,8 +232,8 @@ if UIDevice.isPhone {
 
 ### Local Storage
 - CoreData caches bookmarks and article HTML for offline reading
-- Bookmarks added offline are stored as `ArticleURLEntity` and sent by `OfflineSyncManager` once the connection is back
-- Progress, its reset, archive, favorite and labels go through `PendingBookmarkChangesRepository`: each bookmark gets at most one merged `PendingBookmarkChangeEntity`, overlaid onto the list/reader/cache until it syncs, and sent once the app is online again (connection back, server back, "Go Online", app resume, or right after the change). An unavailable server (no connection, 408, 429, gateway errors, an HTML page instead of an API answer) keeps the whole queue, stops that pass and retries every minute while the app runs. Other server errors (500 and the like) keep the entry and start the same retries. A 401 or a change of account stops the pass at once. A permanent server error (other 4xx, except 403) discards just that entry, but only after Readeck answered a second request and rejected the change again, because a proxy may send a 404 while Readeck is down. Entries are bound to server and username, so signing out keeps them and another account never sends them. Entries from model version 2 have no account, they are bound once the signed-in account turns out to have the bookmark. Fetched lists also refresh the metadata of cached articles. Delete, title and highlights still go straight to the API and fail offline (Codeberg #54)
+- Bookmarks added offline are stored as `ArticleURLEntity`, bound to the account they were saved with, and sent by `OfflineSyncManager` once the connection is back
+- Progress, its reset, archive, favorite and labels go through `PendingBookmarkChangesRepository`: each bookmark gets at most one merged `PendingBookmarkChangeEntity`, overlaid onto the list/reader/cache until it syncs, and sent once the app is online again (connection back, server back, "Go Online", app resume, or right after the change). An unavailable server (no connection, 408, 429, gateway errors, an HTML page instead of an API answer) keeps the whole queue, stops that pass and retries every minute while the app runs. Other server errors (500 and the like) keep the entry and start the same retries. A 401 or a change of account stops the pass at once. A permanent server error (other 4xx, except 403) discards just that entry, but only after Readeck answered a second request and rejected the change again, because a proxy may send a 404 while Readeck is down. Entries are bound to server and username, so an automatic sign-out keeps them and another account never sends them. A manual logout discards them after a warning. Entries from model version 2 have no account, they are bound once the signed-in account turns out to have the bookmark. Fetched lists also refresh the metadata of cached articles. Delete, title and highlights still go straight to the API and fail offline (Codeberg #54)
 
 ### Sync Strategy
 - Background sync when app becomes active

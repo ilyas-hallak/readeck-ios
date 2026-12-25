@@ -59,8 +59,11 @@ struct AppViewModelTests {
         // Verify initial state
         #expect(vm.hasFinishedSetup == true)
 
-        // Simulate the settings changing after logout clears them
-        factory.mockSettingsRepository.hasFinishedSetup = false
+        var wasSyncStopped = false
+        factory.mockLogout.onExecute = {
+            wasSyncStopped = factory.mockOfflineCacheSync.isStopped
+            factory.mockSettingsRepository.hasFinishedSetup = false
+        }
 
         // Post the unauthorized notification
         NotificationCenter.default.post(name: .unauthorizedAPIResponse, object: nil)
@@ -69,6 +72,23 @@ struct AppViewModelTests {
 
         #expect(vm.hasFinishedSetup == false)
         #expect(factory.mockLogout.executeCalled == true)
+        #expect(factory.mockLogout.discardedUnsentChanges == [false])
+        #expect(wasSyncStopped)
+    }
+
+    @Test("Several failing requests and late ones sign out only once")
+    func repeatedUnauthorized_logsOutOnce() async throws {
+        let factory = TestUseCaseFactory()
+        factory.mockLogout.onExecute = { factory.mockSettingsRepository.hasFinishedSetup = false }
+        let vm = AppViewModel(factory: factory)
+
+        NotificationCenter.default.post(name: .unauthorizedAPIResponse, object: nil)
+        NotificationCenter.default.post(name: .unauthorizedAPIResponse, object: nil)
+        await waitUntil { vm.hasFinishedSetup == false }
+        NotificationCenter.default.post(name: .unauthorizedAPIResponse, object: nil)
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(factory.mockLogout.executeCount == 1)
     }
 
     @Test("A failing logout is swallowed and does not block later attempts")

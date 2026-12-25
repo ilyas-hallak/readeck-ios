@@ -145,6 +145,9 @@ final class ShareBookmarkViewModel {
             statusMessage = ("No URL found.", true, "❌")
             return
         }
+        // The app may have signed out while the sheet was open.
+        checkConfiguration()
+        guard isConfigured else { return }
         isSaving = true
         logger.debug("Set saving state to true")
 

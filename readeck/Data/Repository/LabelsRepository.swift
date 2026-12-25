@@ -6,8 +6,11 @@ final class LabelsRepository: PLabelsRepository {
 
     private let coreDataManager: CoreDataManager
 
-    init(api: PAPI, coreDataManager: CoreDataManager = .shared) {
+    private let accountProvider: PCurrentAccountProvider
+
+    init(api: PAPI, accountProvider: PCurrentAccountProvider, coreDataManager: CoreDataManager = .shared) {
         self.api = api
+        self.accountProvider = accountProvider
         self.coreDataManager = coreDataManager
     }
 
@@ -19,7 +22,10 @@ final class LabelsRepository: PLabelsRepository {
         Task.detached(priority: .background) { [weak self] in
             guard let self else { return }
             do {
+                let account = self.accountProvider.currentAccount()
                 let dtos = try await self.api.getBookmarkLabels()
+                // The answer may arrive after a sign-out, when the labels were just deleted.
+                guard self.accountProvider.currentAccount() == account else { return }
                 try await self.saveLabels(dtos)
             } catch {
                 // We already returned cached data, so this only degrades the
