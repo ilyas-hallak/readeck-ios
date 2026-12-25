@@ -9,7 +9,6 @@ import SwiftUI
 
 struct SettingsServerView: View {
     @State private var viewModel = SettingsServerViewModel()
-    @State private var showingLogoutAlert = false
 
     var body: some View {
         Section {
@@ -21,7 +20,7 @@ struct SettingsServerView: View {
 
             SettingsRowValue(
                 icon: "person.circle.fill",
-                title: "Username",
+                title: "Username".localized,
                 value: viewModel.username.isEmpty ? "Not set" : viewModel.username
             )
 
@@ -53,29 +52,47 @@ struct SettingsServerView: View {
             SettingsRowButton(
                 icon: "rectangle.portrait.and.arrow.right",
                 iconColor: .red,
-                title: "Logout",
-                subtitle: nil,
+                title: "Logout".localized,
+                subtitle: logoutProgress,
                 destructive: true
             ) {
-                showingLogoutAlert = true
+                Task { await viewModel.prepareLogout() }
             }
+            .disabled(viewModel.logoutStep != nil)
         } header: {
             Text("Server Connection")
         } footer: {
             Text("Your current server connection and login credentials.")
         }
-        .alert("Logout", isPresented: $showingLogoutAlert) {
+        .alert("Logout", isPresented: $viewModel.isConfirmingLogout) {
             Button("Cancel", role: .cancel) { }
-            Button("Logout", role: .destructive) {
+            Button(viewModel.unsentChangesCount > 0 ? "Log Out Anyway" : "Logout", role: .destructive) {
                 Task {
                     await viewModel.logout()
                 }
             }
         } message: {
-            Text("Are you sure you want to log out? This will delete all your login credentials and return you to setup.")
+            Text(logoutMessage)
         }
+        .actionErrorAlert($viewModel.errorMessage)
         .task {
             await viewModel.loadServerSettings()
+        }
+    }
+
+    private var logoutProgress: String? {
+        switch viewModel.logoutStep {
+        case .sendingChanges: "Sending changes...".localized
+        case .loggingOut: "Logging out...".localized
+        case nil: nil
+        }
+    }
+
+    private var logoutMessage: LocalizedStringKey {
+        switch viewModel.unsentChangesCount {
+        case 0: "Are you sure you want to log out? This removes your login and all saved articles from this device."
+        case 1: "1 change could not be sent to the server. It will be lost if you log out."
+        default: "\(viewModel.unsentChangesCount) changes could not be sent to the server. They will be lost if you log out."
         }
     }
 }

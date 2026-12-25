@@ -21,6 +21,8 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockCreateAnnotation = ConfigurableCreateAnnotationUseCase()
     let mockDeleteAnnotation = ConfigurableDeleteAnnotationUseCase()
     let mockLogout = ConfigurableLogoutUseCase()
+    let mockOfflineCacheSync = RecordingOfflineCacheSyncUseCase()
+    let mockOfflineBookmarkSync = ConfigurableOfflineBookmarkSyncUseCase()
     let mockUpdateUnreadBadge = ConfigurableUpdateUnreadBadgeUseCase()
     let mockExportArticlePDF = ConfigurableExportArticlePDFUseCase()
     let mockNetworkMonitor = MockNetworkMonitorUseCase()
@@ -65,12 +67,12 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeCreateLabelUseCase() -> PCreateLabelUseCase { MockCreateLabelUseCase() }
     func makeSyncTagsUseCase() -> PSyncTagsUseCase { MockSyncTagsUseCase() }
     func makeAddTextToSpeechQueueUseCase() -> PAddTextToSpeechQueueUseCase { MockAddTextToSpeechQueueUseCase() }
-    func makeOfflineBookmarkSyncUseCase() -> POfflineBookmarkSyncUseCase { MockOfflineBookmarkSyncUseCase() }
+    func makeOfflineBookmarkSyncUseCase() -> POfflineBookmarkSyncUseCase { mockOfflineBookmarkSync }
     func makeLoadCardLayoutUseCase() -> PLoadCardLayoutUseCase { MockLoadCardLayoutUseCase() }
     func makeSaveCardLayoutUseCase() -> PSaveCardLayoutUseCase { MockSaveCardLayoutUseCase() }
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase { mockDeleteAnnotation }
     func makeSettingsRepository() -> PSettingsRepository { mockSettingsRepository }
-    func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase { MockOfflineCacheSyncUseCase() }
+    func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase { mockOfflineCacheSync }
     func makeNetworkMonitorUseCase() -> PNetworkMonitorUseCase { mockNetworkMonitor }
     func makeGetCacheSizeUseCase() -> PGetCacheSizeUseCase { MockGetCacheSizeUseCase() }
     func makeGetMaxCacheSizeUseCase() -> PGetMaxCacheSizeUseCase { MockGetMaxCacheSizeUseCase() }

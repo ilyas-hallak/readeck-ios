@@ -10,7 +10,11 @@ protocol POfflineBookmarkSyncUseCase: Sendable {
 }
 
 final class OfflineBookmarkSyncUseCase: POfflineBookmarkSyncUseCase {
-    private let syncManager = OfflineSyncManager.shared
+    private let syncManager: OfflineSyncManager
+
+    init(syncManager: OfflineSyncManager) {
+        self.syncManager = syncManager
+    }
 
     var isSyncing: AnyPublisher<Bool, Never> {
         syncManager.$isSyncing.eraseToAnyPublisher()

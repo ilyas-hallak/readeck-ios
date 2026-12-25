@@ -85,6 +85,8 @@ final class DefaultUseCaseFactory: UseCaseFactory {
         settingsRepository: settingsRepository,
         pendingChangesRepository: pendingBookmarkChangesRepository
     )
+    // Shares the token provider, one of its own would keep the token of a signed-out account.
+    private lazy var offlineSyncManager = OfflineSyncManager(api: API(tokenProvider: tokenProvider, session: httpSession))
     private lazy var summarizationRepository: PSummarizationRepository = SummarizationRepository()
     private let appBadgeService: PAppBadgeService = AppBadgeService()
 
@@ -121,7 +123,13 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeLogoutUseCase() -> PLogoutUseCase {
-        LogoutUseCase(authRepository: authRepository, settingsRepository: settingsRepository)
+        LogoutUseCase(
+            authRepository: authRepository,
+            settingsRepository: settingsRepository,
+            accountDataRepository: AccountDataRepository(accountProvider: KeychainAccountProvider()),
+            badgeService: appBadgeService,
+            speechQueue: SpeechQueue.shared
+        )
     }
 
     func makeDeleteBookmarkUseCase() -> PDeleteBookmarkUseCase {
@@ -165,7 +173,7 @@ final class DefaultUseCaseFactory: UseCaseFactory {
     }
 
     func makeOfflineBookmarkSyncUseCase() -> POfflineBookmarkSyncUseCase {
-        OfflineBookmarkSyncUseCase()
+        OfflineBookmarkSyncUseCase(syncManager: offlineSyncManager)
     }
 
     func makeLoadCardLayoutUseCase() -> PLoadCardLayoutUseCase {

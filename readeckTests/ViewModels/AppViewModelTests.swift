@@ -69,6 +69,8 @@ struct AppViewModelTests {
 
         #expect(vm.hasFinishedSetup == false)
         #expect(factory.mockLogout.executeCalled == true)
+        #expect(factory.mockLogout.discardedUnsentChanges == false)
+        #expect(factory.mockOfflineCacheSync.stopCount == 1)
     }
 
     @Test("A failing logout is swallowed and does not block later attempts")

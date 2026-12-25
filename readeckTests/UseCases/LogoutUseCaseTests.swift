@@ -4,28 +4,51 @@ import Foundation
 
 @Suite("LogoutUseCase")
 struct LogoutUseCaseTests {
-    @Test("execute logs out through the repository and resets hasFinishedSetup")
-    func executeLogsOutAndResetsSetup() async throws {
-        let authRepository = ConfigurableAuthRepository()
-        let settingsRepository = RecordingSettingsRepository()
-        settingsRepository.hasFinishedSetup = true
-        let useCase = LogoutUseCase(authRepository: authRepository, settingsRepository: settingsRepository)
+    private let authRepository = ConfigurableAuthRepository()
+    private let settingsRepository = RecordingSettingsRepository()
+    private let accountDataRepository = RecordingAccountDataRepository()
+    private let badgeService = RecordingBadgeService()
+    private let speechQueue = RecordingSpeechQueue()
 
-        try await useCase.execute()
+    private func makeSUT() -> LogoutUseCase {
+        LogoutUseCase(
+            authRepository: authRepository,
+            settingsRepository: settingsRepository,
+            accountDataRepository: accountDataRepository,
+            badgeService: badgeService,
+            speechQueue: speechQueue
+        )
+    }
 
+    @Test("Logging out removes the account's data and returns to the setup", arguments: [true, false])
+    func removesAccountData(discardingUnsentChanges: Bool) async throws {
+        try await makeSUT().execute(discardingUnsentChanges: discardingUnsentChanges)
+
+        #expect(accountDataRepository.deletions == [discardingUnsentChanges])
+        #expect(await speechQueue.clearCount == 1)
+        #expect(badgeService.badgeCount == 0)
         #expect(authRepository.logoutCallCount == 1)
         #expect(settingsRepository.hasFinishedSetup == false)
     }
 
+    @Test("The user stays signed in when the data could not be deleted")
+    func staysSignedInWhenDeletingFails() async throws {
+        accountDataRepository.error = TestError.networkError
+
+        await #expect(throws: TestError.self) {
+            try await makeSUT().execute(discardingUnsentChanges: true)
+        }
+
+        #expect(authRepository.logoutCallCount == 0)
+        #expect(settingsRepository.hasFinishedSetup)
+    }
+
     @Test("execute propagates a failing repository logout")
     func executePropagatesRepositoryError() async throws {
-        let authRepository = ConfigurableAuthRepository()
         authRepository.logoutError = APIError.serverError(500)
-        let settingsRepository = RecordingSettingsRepository()
-        let useCase = LogoutUseCase(authRepository: authRepository, settingsRepository: settingsRepository)
 
         await #expect(throws: APIError.serverError(500)) {
-            try await useCase.execute()
+            try await makeSUT().execute(discardingUnsentChanges: true)
         }
     }
 }

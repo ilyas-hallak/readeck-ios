@@ -176,6 +176,23 @@ struct OfflineCacheSyncUseCaseTests {
         #expect(server.requestedArticles.count == 2)
     }
 
+    @Test("Nothing is cached any more once the sync was stopped", .timeLimit(.minutes(1)))
+    func stopSyncWaitsForTheRunningArticle() async throws {
+        let server = FakeServer(count: 50)
+        let (useCase, cache) = makeSUT(server: server, limit: 50)
+        let (started, continuation) = AsyncStream<Void>.makeStream()
+        server.onArticleRequest = { if $0 == 2 { continuation.yield() } }
+
+        let sync = Task { await useCase.syncOfflineArticles(settings: settings(limit: 50)) }
+        for await _ in started { break }
+        await useCase.stopSync()
+
+        try await cache.clearCache()
+        await sync.value
+        #expect(try await cache.cachedArticleIds().isEmpty)
+        #expect(server.requestedArticles.count < 50)
+    }
+
     @Test("An expired session stops the sync at once", .timeLimit(.minutes(1)))
     func stopsWhenSessionExpired() async {
         let server = FakeServer(count: 50)

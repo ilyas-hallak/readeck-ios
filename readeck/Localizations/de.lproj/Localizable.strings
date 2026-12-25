@@ -60,7 +60,13 @@
 "Archive" = "Archivieren";
 "Archive bookmark" = "Lesezeichen archivieren";
 "Are you sure you want to delete this bookmark? This action cannot be undone." = "Dieses Lesezeichen wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.";
-"Are you sure you want to log out? This will delete all your login credentials and return you to setup." = "Wirklich abmelden? Dies löscht alle Anmeldedaten und führt zurück zur Einrichtung.";
+"Are you sure you want to log out? This removes your login and all saved articles from this device." = "Wirklich abmelden? Die Anmeldedaten und alle gespeicherten Artikel werden von diesem Gerät entfernt.";
+"1 change could not be sent to the server. It will be lost if you log out." = "1 Änderung konnte nicht an den Server gesendet werden. Sie geht beim Abmelden verloren.";
+"%lld changes could not be sent to the server. They will be lost if you log out." = "%lld Änderungen konnten nicht an den Server gesendet werden. Sie gehen beim Abmelden verloren.";
+"Log Out Anyway" = "Trotzdem abmelden";
+"Sending changes..." = "Änderungen werden gesendet...";
+"Logging out..." = "Abmeldung läuft...";
+"Error logging out" = "Fehler beim Abmelden";
 "Available tags" = "Verfügbare Labels";
 "Most used tags" = "Meist verwendete Labels";
 "Sorted by usage count" = "Sortiert nach Verwendungshäufigkeit";

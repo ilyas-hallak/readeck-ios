@@ -204,9 +204,11 @@ class ConfigurableLogoutUseCase: PLogoutUseCase, @unchecked Sendable {
     var result: Result<Void, Error> = .success(())
     var executeCount = 0
     var executeCalled: Bool { executeCount > 0 }
+    private(set) var discardedUnsentChanges: Bool?
 
-    func execute() async throws {
+    func execute(discardingUnsentChanges: Bool) async throws {
         executeCount += 1
+        discardedUnsentChanges = discardingUnsentChanges
         try result.get()
     }
 }

@@ -91,7 +91,9 @@ final class AppViewModel {
         Logger.viewModel.info("Handling 401 Unauthorized - logging out user")
 
         do {
-            try await factory.makeLogoutUseCase().execute()
+            await factory.makeOfflineCacheSyncUseCase().stopSync()
+            // Nobody was asked, so changes that were not sent yet wait for the next sign-in.
+            try await factory.makeLogoutUseCase().execute(discardingUnsentChanges: false)
             loadSetupStatus()
 
             Logger.viewModel.info("User successfully logged out due to 401 error")

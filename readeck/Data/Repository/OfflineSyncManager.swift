@@ -10,8 +10,6 @@ protocol POfflineSyncManager: Sendable {
 
 // The @Published state is only written on the main actor, everything else is immutable.
 open class OfflineSyncManager: ObservableObject, @unchecked Sendable {
-    static let shared = OfflineSyncManager()
-
     @Published var isSyncing = false
     @Published var syncStatus: String?
 
@@ -20,7 +18,7 @@ open class OfflineSyncManager: ObservableObject, @unchecked Sendable {
     private let logger = Logger.sync
     private let retryBackoffBaseSeconds: Double
 
-    init(api: PAPI = API(), retryBackoffBaseSeconds: Double = 2.0) {
+    init(api: PAPI, retryBackoffBaseSeconds: Double = 2.0) {
         self.api = api
         self.retryBackoffBaseSeconds = retryBackoffBaseSeconds
     }

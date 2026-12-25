@@ -76,6 +76,63 @@ final class SettingsServerViewModelTests {
         #expect(viewModel.serverRequiresOAuth == false)
     }
 
+    // MARK: - Logout
+
+    @Test("changes that can still be sent are sent before the logout is confirmed")
+    func prepareLogoutSendsChanges() async {
+        factory.mockSyncPendingBookmarkChanges.pendingCountValue = 0
+        factory.mockOfflineBookmarkSync.count = 2
+        factory.mockOfflineBookmarkSync.countAfterSync = 0
+        factory.mockCheckReachability.isReachable = true
+        let viewModel = makeViewModel()
+
+        await viewModel.prepareLogout()
+
+        #expect(factory.mockSyncPendingBookmarkChanges.syncCallCount == 1)
+        #expect(factory.mockOfflineBookmarkSync.syncCount == 1)
+        #expect(viewModel.unsentChangesCount == 0)
+        #expect(viewModel.isConfirmingLogout)
+        #expect(factory.mockLogout.executeCalled == false)
+    }
+
+    @Test("the logout warns about unsent changes when the server is unreachable")
+    func prepareLogoutWarnsWhenUnreachable() async {
+        factory.mockSyncPendingBookmarkChanges.pendingCountValue = 1
+        factory.mockOfflineBookmarkSync.count = 2
+        factory.mockCheckReachability.isReachable = false
+        let viewModel = makeViewModel()
+
+        await viewModel.prepareLogout()
+
+        #expect(factory.mockSyncPendingBookmarkChanges.syncCallCount == 0)
+        #expect(factory.mockOfflineBookmarkSync.syncCount == 0)
+        #expect(viewModel.unsentChangesCount == 3)
+        #expect(viewModel.isConfirmingLogout)
+        #expect(viewModel.logoutStep == nil)
+    }
+
+    @Test("a confirmed logout stops the offline sync and discards unsent changes")
+    func confirmedLogout() async {
+        let viewModel = makeViewModel()
+
+        await viewModel.logout()
+
+        #expect(factory.mockOfflineCacheSync.stopCount == 1)
+        #expect(factory.mockLogout.discardedUnsentChanges == true)
+        #expect(viewModel.errorMessage == nil)
+    }
+
+    @Test("a failed logout is reported and can be tried again")
+    func failedLogout() async {
+        factory.mockLogout.result = .failure(TestError.networkError)
+        let viewModel = makeViewModel()
+
+        await viewModel.logout()
+
+        #expect(viewModel.errorMessage != nil)
+        #expect(viewModel.logoutStep == nil)
+    }
+
     private func makeViewModel() -> SettingsServerViewModel {
         let viewModel = SettingsServerViewModel(factory)
         viewModel.endpoint = "http://192.168.1.205:8000"
