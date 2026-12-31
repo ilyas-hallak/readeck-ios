@@ -123,11 +123,11 @@ struct BookmarksView: View {
             AddBookmarkView(prefilledURL: shareURL, prefilledTitle: shareTitle)
         }
         .task(id: appSettings.isLoaded) {
-            // The saved sorting is only known once the settings are loaded.
-            guard appSettings.isLoaded else { return }
-
             // Set appSettings reference
             viewModel.appSettings = appSettings
+
+            // The saved sorting is only known once the settings are loaded.
+            guard appSettings.isLoaded else { return }
 
             // Wait briefly for initial network status to be set.
             // readeckApp binds the network publisher to appSettings in its own onAppear,
