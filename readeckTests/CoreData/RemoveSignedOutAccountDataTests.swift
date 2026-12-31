@@ -7,6 +7,7 @@ import Testing
 @MainActor
 struct RemoveSignedOutAccountDataTests {
     @Test("Saved articles and labels only go after signing out", arguments: [true, false, nil])
+    // swiftlint:disable:next discouraged_optional_boolean
     func removesOnlyWhenSignedOut(hasFinishedSetup: Bool?) throws {
         let isKept = hasFinishedSetup != false
         let caches = CacheSpy()
