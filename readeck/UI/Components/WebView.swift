@@ -219,14 +219,13 @@ struct WebView: UIViewRepresentable {
                     margin: 24px 0;
                 }
 
-                /* As a block a table wider than the screen scrolls sideways instead of being cut off. */
                 table {
-                    display: block;
-                    overflow-x: auto;
+                    width: 100%;
                     border-collapse: collapse;
                     margin: 16px 0;
                     font-size: var(--base-font-size);
                 }
+                \(WideTables.css)
 
                 th, td {
                     border: 1px solid var(--separator-color);
@@ -331,6 +330,8 @@ struct WebView: UIViewRepresentable {
         <body>
             \(cleanedHTML)
             <script>
+                \(WideTables.script)
+
                 let lastHeight = 0;
                 let heightUpdateTimeout = null;
                 let scrollTimeout = null;

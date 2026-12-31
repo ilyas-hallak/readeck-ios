@@ -347,8 +347,8 @@ struct NativeWebView: View {
                 ul, ol { padding-left: 20px; margin-bottom: 16px; }
                 li { margin-bottom: 4px; }
 
-                /* As a block a table wider than the screen scrolls sideways instead of being cut off. */
-                table { display: block; overflow-x: auto; border-collapse: collapse; margin: 16px 0; }
+                table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+                \(WideTables.css)
                 th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; }
                 th { font-weight: 600; }
 
@@ -406,6 +406,8 @@ struct NativeWebView: View {
         <body>
             \(cleanedHTML)
             <script>
+                \(WideTables.script)
+
                 function measureHeight() {
                     return Math.max(
                         document.body.scrollHeight || 0,
