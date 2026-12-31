@@ -1,0 +1,55 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Adds two links in one go (cb#52). They come with text around them and one of
+# them twice, so only two bookmarks may show up on the server.
+- runFlow: subflows/launch_signed_in.yaml
+- tapOn:
+    id: "bookmarks.addButton"
+- runFlow: subflows/dismiss_paste_dialog.yaml
+- assertVisible:
+    id: "addBookmark.titleField"
+- tapOn:
+    id: "addBookmark.urlField"
+- inputText: "https://example.com/${E2E_LABEL}/several/1, https://example.com/${E2E_LABEL}/several/2 and https://example.com/${E2E_LABEL}/several/1"
+- runFlow: subflows/dismiss_paste_dialog.yaml
+- assertVisible:
+    id: "addBookmark.recognizedLinks"
+    text: "2 .*"
+# A title only fits a single link.
+- assertNotVisible:
+    id: "addBookmark.titleField"
+- tapOn:
+    id: "labels.searchField"
+- inputText: "${E2E_LABEL}"
+- runFlow:
+    when:
+      visible:
+        id: "labels.addCustomTagButton"
+    commands:
+      - tapOn:
+          id: "labels.addCustomTagButton"
+- runFlow:
+    when:
+      visible:
+        id: "labels.chip.${E2E_LABEL}"
+    commands:
+      - tapOn:
+          id: "labels.chip.${E2E_LABEL}"
+- tapOn:
+    id: "addBookmark.keyboardDoneButton"
+- takeScreenshot: add_several_links
+- tapOn:
+    id: "addBookmark.saveButton"
+- extendedWaitUntil:
+    notVisible:
+      id: "addBookmark.saveButton"
+    timeout: 30000
+- assertVisible:
+    id: "bookmarks.list"
+- runScript:
+    file: scripts/count_links.js
+    env:
+      URL_PART: "/several/"
+- assertTrue: "${output.linkCount == 2}"

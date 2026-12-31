@@ -140,6 +140,13 @@
 "Restore" = "Återskapa";
 "Resume listening" = "Fortsätt lyssna";
 "Save bookmark" = "Spara bokmärke";
+"%lld links recognized" = "%lld länkar hittades";
+"1 link recognized" = "1 länk hittades";
+"%lld links in clipboard:" = "%lld länkar i urklipp:";
+"Save %lld bookmarks" = "Spara %lld bokmärken";
+"Saving %lld of %lld" = "Sparar %1$lld av %2$lld";
+"%lld of %lld links were saved. The others are still in the field." = "%1$lld av %2$lld länkar sparades. De övriga finns kvar i fältet.";
+"Stop" = "Stopp";
 "Save Bookmark" = "Spara bokmärke";
 "Saving..." = "Sparar...";
 "Search" = "Sök";

@@ -20,6 +20,9 @@ enum AccessibilityID {
         static let saveButton = "addBookmark.saveButton"
         static let closeButton = "addBookmark.closeButton"
         static let keyboardDoneButton = "addBookmark.keyboardDoneButton"
+        static let recognizedLinks = "addBookmark.recognizedLinks"
+        static let pasteButton = "addBookmark.pasteButton"
+        static let stopButton = "addBookmark.stopButton"
     }
 
     enum Reader {

@@ -29,11 +29,19 @@ struct AddBookmarkView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Close") {
-                        dismiss()
-                        viewModel.clearForm()
+                    if viewModel.saveProgress != nil {
+                        Button("Stop") {
+                            viewModel.stopSaving()
+                        }
+                        .disabled(viewModel.isStopping)
+                        .accessibilityIdentifier(AccessibilityID.AddBookmark.stopButton)
+                    } else {
+                        Button("Close") {
+                            dismiss()
+                            viewModel.clearForm()
+                        }
+                        .accessibilityIdentifier(AccessibilityID.AddBookmark.closeButton)
                     }
-                    .accessibilityIdentifier(AccessibilityID.AddBookmark.closeButton)
                 }
             }
             .alert("Error", isPresented: $viewModel.showErrorAlert) {
@@ -60,6 +68,7 @@ struct AddBookmarkView: View {
                 keyboardHeight = 0
             }
         }
+        .interactiveDismissDisabled(viewModel.saveProgress != nil)
         .onAppear {
             viewModel.checkClipboard()
             Task {
@@ -84,10 +93,14 @@ struct AddBookmarkView: View {
                             .id("labelsOffset")
                         labelsField
                             .id("labelsField")
-                        titleField
-                            .id("titleField")
+                        // A title only fits a single link.
+                        if !viewModel.hasSeveralLinks {
+                            titleField
+                                .id("titleField")
+                        }
                     }
                     .padding(.horizontal, 20)
+                    .disabled(viewModel.saveProgress != nil)
 
                     Spacer(minLength: 120)
                 }
@@ -119,8 +132,10 @@ struct AddBookmarkView: View {
             TextField(
                 "",
                 text: $viewModel.url,
-                prompt: Text(verbatim: "https://example.com")
+                prompt: Text(verbatim: "https://example.com"),
+                axis: .vertical
             )
+                .lineLimit(1...6)
                 .textFieldStyle(CustomTextFieldStyle())
                 .keyboardType(.URL)
                 .autocapitalization(.none)
@@ -131,6 +146,13 @@ struct AddBookmarkView: View {
                     viewModel.checkClipboard()
                 }
 
+            if let recognizedLinksText = viewModel.recognizedLinksText {
+                Text(recognizedLinksText)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .accessibilityIdentifier(AccessibilityID.AddBookmark.recognizedLinks)
+            }
+
             clipboardButton
         }
     }
@@ -140,7 +162,7 @@ struct AddBookmarkView: View {
         if viewModel.showClipboardButton {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("URL in clipboard:")
+                    Text(clipboardTitle)
                         .font(.caption)
                         .foregroundColor(.secondary)
 
@@ -157,6 +179,7 @@ struct AddBookmarkView: View {
                         viewModel.pasteFromClipboard()
                     }
                     .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier(AccessibilityID.AddBookmark.pasteButton)
 
                     Button(action: {
                         viewModel.dismissClipboard()
@@ -173,6 +196,12 @@ struct AddBookmarkView: View {
             .transition(.opacity.combined(with: .move(edge: .top)))
             .padding(.top, 4)
         }
+    }
+
+    private var clipboardTitle: String {
+        viewModel.clipboardLinkCount > 1
+            ? String(format: "%lld links in clipboard:".localized, viewModel.clipboardLinkCount)
+            : "URL in clipboard:".localized
     }
 
     @ViewBuilder
@@ -224,6 +253,16 @@ struct AddBookmarkView: View {
         .background(Color(.systemBackground))
     }
 
+    private var saveButtonTitle: String {
+        if let progress = viewModel.saveProgress {
+            return String(format: "Saving %lld of %lld".localized, progress.current, progress.total)
+        }
+        if viewModel.isLoading { return "Saving...".localized }
+        return viewModel.hasSeveralLinks
+            ? String(format: "Save %lld bookmarks".localized, viewModel.links.count)
+            : "Save bookmark".localized
+    }
+
     @ViewBuilder
     private var saveButton: some View {
         Button(action: {
@@ -243,7 +282,7 @@ struct AddBookmarkView: View {
                     Image(systemName: "bookmark.fill")
                 }
 
-                Text(viewModel.isLoading ? "Saving..." : "Save bookmark")
+                Text(saveButtonTitle)
                     .fontWeight(.semibold)
             }
             .frame(maxWidth: .infinity)

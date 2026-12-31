@@ -140,6 +140,13 @@
 "Restore" = "Restore";
 "Resume listening" = "Resume listening";
 "Save bookmark" = "Save bookmark";
+"%lld links recognized" = "%lld links recognized";
+"1 link recognized" = "1 link recognized";
+"%lld links in clipboard:" = "%lld links in clipboard:";
+"Save %lld bookmarks" = "Save %lld bookmarks";
+"Saving %lld of %lld" = "Saving %1$lld of %2$lld";
+"%lld of %lld links were saved. The others are still in the field." = "%1$lld of %2$lld links were saved. The others are still in the field.";
+"Stop" = "Stop";
 "Save Bookmark" = "Save Bookmark";
 "Saving..." = "Saving...";
 "Search" = "Search";
