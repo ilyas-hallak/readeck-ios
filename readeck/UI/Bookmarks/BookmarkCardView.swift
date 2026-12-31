@@ -12,6 +12,18 @@ extension View {
     }
 }
 
+extension View {
+    /// Fills the available width at a fixed height and crops the rest. A plain
+    /// `scaledToFill()` reports its overflow as width, so a panorama made the card
+    /// wider than the screen.
+    func croppedToAvailableWidth(height: Double) -> some View {
+        Color.clear
+            .frame(height: height)
+            .overlay { scaledToFill() }
+            .clipped()
+    }
+}
+
 struct BookmarkCardView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSettings.self) private var appSettings
@@ -259,8 +271,7 @@ struct BookmarkCardView: View {
                     cacheKey: "bookmark-\(bookmark.id)-hero",
                     sizing: .fill(CGSize(width: UIScreen.main.bounds.width, height: 140))
                 )
-                    .scaledToFill()
-                    .frame(height: 140)
+                    .croppedToAvailableWidth(height: 140)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(alignment: .topTrailing) { favoriteBadge() }
 
@@ -345,9 +356,7 @@ struct BookmarkCardView: View {
                     cacheKey: "bookmark-\(bookmark.id)-hero",
                     sizing: .width(UIScreen.main.bounds.width - 32)
                 )
-                    .scaledToFill()
-                    .frame(width: UIScreen.main.bounds.width - 32)
-                    .clipped()
+                    .scaledToFit()
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(alignment: .topTrailing) { favoriteBadge() }
 

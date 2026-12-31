@@ -132,6 +132,7 @@ struct WebView: UIViewRepresentable {
                     -webkit-user-select: text;
                     -webkit-touch-callout: default;
                     user-select: text;
+                    overflow-wrap: break-word;
                 }
 
                 body, article, p, li, td, th, blockquote, h1, h2, h3, h4, h5, h6, span, div, a {
@@ -218,8 +219,10 @@ struct WebView: UIViewRepresentable {
                     margin: 24px 0;
                 }
 
+                /* As a block a table wider than the screen scrolls sideways instead of being cut off. */
                 table {
-                    width: 100%;
+                    display: block;
+                    overflow-x: auto;
                     border-collapse: collapse;
                     margin: 16px 0;
                     font-size: var(--base-font-size);
