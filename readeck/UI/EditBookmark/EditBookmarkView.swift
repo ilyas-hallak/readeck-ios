@@ -13,7 +13,7 @@ struct EditBookmarkView: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Edit Bookmark".localized)
+                .navigationTitle("Edit".localized)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbarContent }
         }

@@ -38,7 +38,7 @@ private struct CollapsibleText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(text)
+            Text(shownText)
                 .lineLimit(isExpanded ? nil : 3)
                 .foregroundStyle(color)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,6 +55,13 @@ private struct CollapsibleText: View {
             }
         }
         .font(.subheadline)
+    }
+
+    /// Blank lines would waste the few lines a shortened text has.
+    private var shownText: String {
+        isTruncated && !isExpanded
+            ? text.replacingOccurrences(of: "\\n\\s*\\n", with: "\n", options: .regularExpression)
+            : text
     }
 
     /// Falls back to the clear color when the whole text does not fit into the lines shown.

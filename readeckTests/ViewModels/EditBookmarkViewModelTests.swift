@@ -167,16 +167,17 @@ struct BookmarkTextsChangeTests {
         #expect(sut.bookmarks?.bookmarks.first?.description == "Edited description")
     }
 
-    @Test("Search results show the new title")
+    @Test("Search results show the new title", .timeLimit(.minutes(1)))
     func searchFollows() async {
         factory.mockSearchBookmarks.result = .success(page)
         let sut = SearchBookmarksViewModel(factory)
         sut.searchQuery = "query"
         await sut.search()
 
-        sut.apply(change)
+        postChange()
 
-        #expect(sut.bookmarks?.bookmarks.map(\.title) == ["Edited"])
+        while sut.bookmarks?.bookmarks.first?.title != "Edited" { await Task.yield() }
+        #expect(sut.bookmarks?.bookmarks.count == 1)
     }
 
     @Test("Reader shows all three texts", .timeLimit(.minutes(1)))

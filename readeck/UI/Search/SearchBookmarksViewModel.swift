@@ -17,9 +17,20 @@ final class SearchBookmarksViewModel {
     var errorMessage: String?
 
     private var searchWorkItem: DispatchWorkItem?
+    private var textsChange: AnyCancellable?
 
     init(_ factory: UseCaseFactory = DefaultUseCaseFactory.shared) {
         self.searchBookmarksUseCase = factory.makeSearchBookmarksUseCase()
+
+        // Edited texts go onto the loaded results, a new search would lose the scroll position.
+        textsChange = NotificationCenter.default
+            .publisher(for: .bookmarkTextsChanged)
+            .compactMap { $0.object as? BookmarkTextsChange }
+            .sink { [weak self] change in
+                Task { @MainActor in
+                    self?.bookmarks = self?.bookmarks?.applying(change)
+                }
+            }
     }
 
     private func throttleSearch() {
@@ -32,11 +43,6 @@ final class SearchBookmarksViewModel {
         }
         searchWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: workItem)
-    }
-
-    /// Shows edited texts in the loaded results.
-    func apply(_ change: BookmarkTextsChange) {
-        bookmarks = bookmarks?.applying(change)
     }
 
     func search() async {

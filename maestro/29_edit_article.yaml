@@ -33,7 +33,7 @@ tags:
 - inputText: "Remember this"
 - tapOn:
     id: "editBookmark.closeButton"
-- tapOn: "Keep Editing"
+- tapOn: "Keep Editing|Weiter bearbeiten|Fortsätt redigera"
 - tapOn:
     id: "editBookmark.saveButton"
 - extendedWaitUntil:
