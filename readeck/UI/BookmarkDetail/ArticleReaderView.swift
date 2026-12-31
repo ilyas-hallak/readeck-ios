@@ -253,7 +253,7 @@ struct ArticleReaderView: View {
                             GeometryReader { endGeo in
                                 Color.clear.preference(
                                     key: ContentHeightPreferenceKey.self,
-                                    value: endGeo.frame(in: .named("scrollView")).maxY
+                                    value: ReaderScrollMetrics(endPosition: endGeo.frame(in: .named("scrollView")).maxY)
                                 )
                             }
                         )
@@ -270,10 +270,19 @@ struct ArticleReaderView: View {
             .onScrollPhaseChange { _, phase in
                 scrollPause.scrollPhaseChanged(isIdle: phase == .idle)
             }
-            .onPreferenceChange(ContentHeightPreferenceKey.self) { endPosition in
+            .onPreferenceChange(ContentHeightPreferenceKey.self) { metrics in
                 // Runs on every rendered frame while scrolling, so nothing in here may
                 // write `@State` unconditionally — see ReadingProgressModel.
-                let result = scrollTrackerBox.tracker.update(endPosition: endPosition, containerHeight: visibleHeight)
+                let headerShift = scrollTrackerBox.header.shift(for: metrics)
+                scrollTrackerBox.tracker.headerHeightChanged(by: headerShift)
+                if let offset = scrollTrackerBox.header.offset(
+                    after: headerShift,
+                    metrics: metrics,
+                    contentEnd: scrollTrackerBox.tracker.initialContentEndPosition
+                ) {
+                    scrollPosition.scrollTo(y: offset)
+                }
+                let result = scrollTrackerBox.tracker.update(endPosition: metrics.endPosition, containerHeight: visibleHeight)
 
                 if let progress = result.readingProgress {
                     progressModel.value = progress
@@ -435,14 +444,13 @@ struct ArticleReaderView: View {
                 description: viewModel.readerDescription,
                 note: viewModel.bookmarkDetail.note,
                 theme: readerTheme
-            ) {
-                scrollTrackerBox.tracker.contentWillShrink()
-            }
+            )
             if viewModel.canSummarize {
                 ArticleSummaryCardView(viewModel: viewModel.summaryViewModel, backgroundColor: summaryCardBackgroundColor, textColor: nativeTextColor)
             }
         }
         .padding(.horizontal)
+        .reportsReaderHeader()
     }
 
     // The page background now carries the theme, so the card needs its own tint to

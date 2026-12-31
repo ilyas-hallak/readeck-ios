@@ -3,6 +3,7 @@ import SwiftUI
 struct EditBookmarkView: View {
     @State private var viewModel: EditBookmarkViewModel
     @State private var isConfirmingDiscard = false
+    @State private var saveTask: Task<Void, Never>?
     @Environment(AppSettings.self) private var appSettings
     @Environment(\.dismiss) private var dismiss
 
@@ -74,12 +75,14 @@ struct EditBookmarkView: View {
             if viewModel.canEditDescription {
                 Section("Description".localized) {
                     textField("Add a description", text: $viewModel.draft.description)
+                        .accessibilityLabel("Description".localized)
                         .accessibilityIdentifier(AccessibilityID.EditBookmark.descriptionField)
                 }
             }
             if viewModel.canEditNote {
                 Section("Note".localized) {
                     textField("Add a note", text: $viewModel.draft.note)
+                        .accessibilityLabel("Note".localized)
                         .accessibilityIdentifier(AccessibilityID.EditBookmark.noteField)
                 }
             }
@@ -112,14 +115,15 @@ struct EditBookmarkView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Close".localized) {
-                if viewModel.hasChanges {
+            Button(viewModel.isSaving ? "Cancel".localized : "Close".localized) {
+                if viewModel.isSaving {
+                    saveTask?.cancel()
+                } else if viewModel.hasChanges {
                     isConfirmingDiscard = true
                 } else {
                     dismiss()
                 }
             }
-            .disabled(viewModel.isSaving)
             .accessibilityIdentifier(AccessibilityID.EditBookmark.closeButton)
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -143,31 +147,29 @@ struct EditBookmarkView: View {
     }
 
     private func closeIfSaved(_ save: @escaping () async -> Bool) {
-        Task {
+        saveTask = Task {
             if await save() { dismiss() }
         }
     }
 
     private func message(for conflict: EditBookmarkViewModel.Conflict) -> String {
         conflict.fields
-            .map { message(for: $0, serverText: conflict.server[$0]) }
+            .map { message(for: $0, serverText: conflict.serverExcerpt(of: $0)) }
             .joined(separator: "\n\n")
     }
 
     private func message(for field: BookmarkTexts.Field, serverText: String) -> String {
-        // Descriptions and notes have no limit, an alert has.
-        let excerpt = serverText.count > 200 ? serverText.prefix(200) + "…" : serverText
-        return switch field {
+        switch field {
         case .title:
-            String(format: "The title on the server is now:\n%@".localized, excerpt)
+            String(format: "The title on the server is now:\n%@".localized, serverText)
         case .description where serverText.isEmpty:
             "The description was deleted on the server.".localized
         case .description:
-            String(format: "The description on the server is now:\n%@".localized, excerpt)
+            String(format: "The description on the server is now:\n%@".localized, serverText)
         case .note where serverText.isEmpty:
             "The note was deleted on the server.".localized
         case .note:
-            String(format: "The note on the server is now:\n%@".localized, excerpt)
+            String(format: "The note on the server is now:\n%@".localized, serverText)
         }
     }
 }

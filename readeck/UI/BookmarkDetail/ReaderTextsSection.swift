@@ -5,12 +5,10 @@ struct ReaderTextsSection: View {
     let description: String?
     let note: String
     let theme: ReaderTheme
-    /// Called before a text gets shorter, because the reading progress is measured by the content's height.
-    let onShrink: () -> Void
 
     var body: some View {
         if let description {
-            CollapsibleText(text: description, color: theme.secondaryTextColor, onShrink: onShrink)
+            CollapsibleText(text: description, color: theme.secondaryTextColor)
                 .id(description)
         }
         if !note.isEmpty {
@@ -18,7 +16,7 @@ struct ReaderTextsSection: View {
                 Image(systemName: "note.text")
                     .foregroundStyle(theme.secondaryTextColor)
                     .accessibilityLabel("Note".localized)
-                CollapsibleText(text: note, color: theme.textColor, onShrink: onShrink)
+                CollapsibleText(text: note, color: theme.textColor)
                     .id(note)
             }
             .padding(.horizontal, 14)
@@ -31,7 +29,6 @@ struct ReaderTextsSection: View {
 private struct CollapsibleText: View {
     let text: String
     let color: Color
-    let onShrink: () -> Void
 
     @State private var isExpanded = false
     @State private var isTruncated = false
@@ -48,7 +45,6 @@ private struct CollapsibleText: View {
 
             if isTruncated || isExpanded {
                 Button(isExpanded ? "Show Less".localized : "Show More".localized) {
-                    if isExpanded { onShrink() }
                     isExpanded.toggle()
                 }
                 .buttonStyle(.plain)

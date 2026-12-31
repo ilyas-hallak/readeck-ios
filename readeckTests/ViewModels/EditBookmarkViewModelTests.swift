@@ -128,6 +128,59 @@ struct EditBookmarkViewModelTests {
         #expect(sut.canSave)
     }
 
+    @Test("Open screens show the server's texts after a conflict and a partly failed save", .timeLimit(.minutes(1)))
+    func announcesServerTexts() async {
+        let server = BookmarkTexts(title: "Theirs", description: "Description", note: "Note")
+        for error in [
+            EditBookmarkTextsError.changedOnServer(server, fields: [.title]),
+            .notSaved(server, fields: [.note])
+        ] {
+            var announced: [BookmarkTexts] = []
+            let observer = NotificationCenter.default.publisher(for: .bookmarkTextsChanged)
+                .compactMap { $0.object as? BookmarkTextsChange }
+                .filter { $0.bookmarkId == "bm1" }
+                .sink { announced.append($0.texts) }
+            let sut = await makeLoadedSUT()
+            sut.draft.title = "Mine"
+            factory.mockEditBookmarkTexts.result = .failure(error)
+
+            #expect(await !sut.save())
+            #expect(announced == [server])
+            observer.cancel()
+        }
+    }
+
+    @Test("A stopped save keeps the text and shows no error")
+    func cancelledSave() async {
+        let sut = await makeLoadedSUT()
+        sut.draft.title = "Mine"
+        factory.mockEditBookmarkTexts.result = .failure(URLError(.cancelled))
+
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await sut.save()
+        }
+
+        #expect(await !task.value)
+        #expect(sut.draft.title == "Mine")
+        #expect(sut.errorMessage == nil)
+        #expect(sut.canSave)
+    }
+
+    @Test("The conflict shows where the server's text was changed")
+    func excerptAroundChange() {
+        let start = String(repeating: "a", count: 500)
+        let conflict = EditBookmarkViewModel.Conflict(
+            original: BookmarkTexts(title: "Old", note: start + "old end"),
+            server: BookmarkTexts(title: "New", note: start + "new end"),
+            fields: [.note]
+        )
+
+        #expect(conflict.serverExcerpt(of: .note).hasSuffix("new end"))
+        #expect(conflict.serverExcerpt(of: .note).hasPrefix("…a"))
+        #expect(conflict.serverExcerpt(of: .title) == "New")
+    }
+
     private func runIntoConflict(_ sut: EditBookmarkViewModel) async throws -> EditBookmarkViewModel.Conflict {
         sut.draft.title = "Mine"
         var serverTexts = original

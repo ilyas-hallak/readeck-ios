@@ -94,9 +94,11 @@ struct ScrollTracker {
         return Result(readingProgress: progress, shouldUpdateProgress: shouldUpdate, isToolbarVisible: toolbarChange)
     }
 
-    /// Measures the content height anew. Otherwise a text folded in the header would count as scrolled.
-    mutating func contentWillShrink() {
-        initialContentEndPosition = 0
+    /// Call before `update`. The end of the content moves with the header, which is no scrolling.
+    mutating func headerHeightChanged(by shift: CGFloat) {
+        guard initialContentEndPosition > 0 else { return }
+        initialContentEndPosition += shift
+        previousEndPosition = previousEndPosition.map { $0 + shift }
     }
 
     // MARK: - Private
@@ -145,5 +147,40 @@ struct ScrollTracker {
         }
 
         return nil
+    }
+}
+
+/// Positions inside the reader's scroll view, reported together so that a header changing
+/// its height is never mistaken for scrolling.
+struct ReaderScrollMetrics: Equatable {
+    /// Where the content ends.
+    var endPosition: Double = 0
+    var headerHeight: Double = 0
+    /// Where the header ends, negative once it is scrolled out of view.
+    var headerEnd: Double = 0
+}
+
+/// Notices when the header with title, description and note gets taller or shorter.
+struct ReaderHeaderTracker {
+    private var height: Double?
+    private var pendingOffset: Double?
+
+    /// How much the header grew since the last call.
+    mutating func shift(for metrics: ReaderScrollMetrics) -> Double {
+        defer { height = metrics.headerHeight }
+        return height.map { metrics.headerHeight - $0 } ?? 0
+    }
+
+    /// Where to scroll so the text on screen stays in place, or nil if nothing above it changed.
+    /// `contentEnd` is the end of the content while scrolled to the top, 0 if not known yet.
+    mutating func offset(after shift: Double, metrics: ReaderScrollMetrics, contentEnd: Double) -> Double? {
+        guard shift != 0, contentEnd > 0, metrics.headerEnd - shift <= 0 else {
+            pendingOffset = nil
+            return nil
+        }
+        // A second change can come before the first one was scrolled.
+        let offset = (pendingOffset ?? contentEnd - metrics.endPosition) + shift
+        pendingOffset = offset
+        return offset
     }
 }

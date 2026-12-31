@@ -27,10 +27,16 @@ struct BookmarkTexts: Equatable, Sendable {
         }
     }
 
+    /// Whether a field says the same. Servers from 0.23 on turn line breaks in descriptions into spaces.
+    func matches(_ other: Self, in field: Field) -> Bool {
+        guard field == .description else { return self[field] == other[field] }
+        return description.foldingWhitespace == other.description.foldingWhitespace
+    }
+
     /// Without the whitespace the server drops as well, so it does not count as a change.
     var normalized: Self {
         Self(
-            title: title.split(whereSeparator: \.isWhitespace).joined(separator: " "),
+            title: title.foldingWhitespace,
             description: description.trimmingCharacters(in: .whitespacesAndNewlines),
             note: note.trimmingCharacters(in: .whitespacesAndNewlines)
         )
@@ -67,5 +73,11 @@ extension BookmarkDetail {
             description = newValue.description
             note = newValue.note
         }
+    }
+}
+
+private extension String {
+    var foldingWhitespace: String {
+        split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 }

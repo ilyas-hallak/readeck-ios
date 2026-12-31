@@ -3,9 +3,30 @@ import SafariServices
 
 // PreferenceKey for content height tracking
 struct ContentHeightPreferenceKey: PreferenceKey {
-    static let defaultValue: Double = 0
-    static func reduce(value: inout Double, nextValue: () -> Double) {
-        value = nextValue()
+    static let defaultValue = ReaderScrollMetrics()
+    static func reduce(value: inout ReaderScrollMetrics, nextValue: () -> ReaderScrollMetrics) {
+        // The header and the end marker each report their own part.
+        let next = nextValue()
+        value.endPosition += next.endPosition
+        value.headerHeight += next.headerHeight
+        value.headerEnd += next.headerEnd
+    }
+}
+
+extension View {
+    /// Reports this view as the reader's header, see `ReaderScrollMetrics`.
+    func reportsReaderHeader() -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ContentHeightPreferenceKey.self,
+                    value: ReaderScrollMetrics(
+                        headerHeight: proxy.size.height,
+                        headerEnd: proxy.frame(in: .named("scrollView")).maxY
+                    )
+                )
+            }
+        )
     }
 }
 
@@ -29,6 +50,7 @@ final class ReadingProgressModel {
 /// though nothing in the body reads the tracker.
 final class ScrollTrackerBox {
     var tracker = ScrollTracker()
+    var header = ReaderHeaderTracker()
     /// Legacy reader bookkeeping (it predates `ScrollTracker` and keeps its own math).
     var initialContentEndPosition: Double = 0
     var lastSentProgress: Double = 0
@@ -197,7 +219,7 @@ struct ArticleReaderLegacyView: View {
                                 GeometryReader { endGeo in
                                     Color.clear.preference(
                                         key: ContentHeightPreferenceKey.self,
-                                        value: endGeo.frame(in: .named("scrollView")).maxY
+                                        value: ReaderScrollMetrics(endPosition: endGeo.frame(in: .named("scrollView")).maxY)
                                     )
                                 }
                             )
@@ -207,13 +229,26 @@ struct ArticleReaderLegacyView: View {
                 .clipped()
                 .ignoresSafeArea(edges: .top)
                 .scrollPosition($scrollPosition)
-                .onPreferenceChange(ContentHeightPreferenceKey.self) { endPosition in
+                .onPreferenceChange(ContentHeightPreferenceKey.self) { metrics in
                     // Runs on every rendered frame while scrolling. Everything in here
                     // writes to a reference box instead of `@State`, and the progress
                     // value goes to `progressModel`, so a scroll no longer rebuilds the
                     // reader — which used to re-hash the whole article HTML in
                     // `WebView.updateUIView` each time.
                     let containerHeight = geometry.size.height
+                    let endPosition = metrics.endPosition
+
+                    let headerShift = scrollBox.header.shift(for: metrics)
+                    if scrollBox.initialContentEndPosition > 0 {
+                        scrollBox.initialContentEndPosition += headerShift
+                    }
+                    if let offset = scrollBox.header.offset(
+                        after: headerShift,
+                        metrics: metrics,
+                        contentEnd: scrollBox.initialContentEndPosition
+                    ) {
+                        scrollPosition.scrollTo(y: offset)
+                    }
 
                     // Update initial position if content grows (WebView still loading) or first time
                     // We always take the maximum position seen (when scrolled to top, this is total content height)
@@ -457,14 +492,13 @@ struct ArticleReaderLegacyView: View {
                 description: viewModel.readerDescription,
                 note: viewModel.bookmarkDetail.note,
                 theme: readerTheme
-            ) {
-                scrollBox.initialContentEndPosition = 0
-            }
+            )
             if viewModel.canSummarize {
                 ArticleSummaryCardView(viewModel: viewModel.summaryViewModel, backgroundColor: summaryCardBackgroundColor, textColor: nativeTextColor)
             }
         }
         .padding(.horizontal)
+        .reportsReaderHeader()
     }
 
     // The page background now carries the theme, so the card needs its own tint to

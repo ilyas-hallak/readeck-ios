@@ -3,8 +3,8 @@ import Foundation
 enum EditBookmarkTextsError: Error, Equatable {
     /// Somebody changed the same fields elsewhere. Nothing was saved.
     case changedOnServer(BookmarkTexts, fields: [BookmarkTexts.Field])
-    /// The server accepted the request but dropped these fields.
-    case notSaved([BookmarkTexts.Field])
+    /// The server accepted the request but dropped these fields. The texts are what it has now.
+    case notSaved(BookmarkTexts, fields: [BookmarkTexts.Field])
 }
 
 protocol PEditBookmarkTextsUseCase: Sendable {
@@ -24,11 +24,14 @@ final class EditBookmarkTextsUseCase: PEditBookmarkTextsUseCase {
     func execute(bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts) async throws -> BookmarkTexts {
         // The server does not check for conflicts, the last writer wins.
         let server = try await repository.fetchBookmark(id: bookmarkId).texts.normalized
-        let fieldsToSend = BookmarkTexts.Field.allCases.filter {
+        let changes = BookmarkTexts.Field.allCases.filter {
             edited[$0] != original[$0] && edited[$0] != server[$0]
         }
-        let conflicts = fieldsToSend.filter { server[$0] != original[$0] }
+        let fieldsToSend = changes.filter { server.matches(original, in: $0) }
+        // A field that already matches the edited text was saved by an earlier, interrupted try.
+        let conflicts = changes.filter { !fieldsToSend.contains($0) && !server.matches(edited, in: $0) }
         guard conflicts.isEmpty else {
+            await offlineCacheRepository.updateCachedTexts(server, bookmarkId: bookmarkId)
             throw EditBookmarkTextsError.changedOnServer(server, fields: conflicts)
         }
 
@@ -37,7 +40,7 @@ final class EditBookmarkTextsUseCase: PEditBookmarkTextsUseCase {
         await offlineCacheRepository.updateCachedTexts(result, bookmarkId: bookmarkId)
 
         let missing = fieldsToSend.filter { saved[$0] == nil }
-        guard missing.isEmpty else { throw EditBookmarkTextsError.notSaved(missing) }
+        guard missing.isEmpty else { throw EditBookmarkTextsError.notSaved(result, fields: missing) }
         return result
     }
 

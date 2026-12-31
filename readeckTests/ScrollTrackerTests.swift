@@ -27,14 +27,51 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertEqual(result.readingProgress ?? -1, 0.5, accuracy: 0.01)
     }
 
-    func testFoldingTheHeaderIsNoProgress() {
+    func testHeaderHeightIsNoProgress() {
+        for shift in [-600, 300] as [CGFloat] {
+            var tracker = ScrollTracker()
+            _ = tracker.update(endPosition: 2200, containerHeight: 700)
+
+            tracker.headerHeightChanged(by: shift)
+            let result = tracker.update(endPosition: 2200 + shift, containerHeight: 700)
+
+            XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.001)
+            XCTAssertFalse(result.shouldUpdateProgress)
+        }
+    }
+
+    func testShorterHeaderStillReachesTheEnd() {
         var tracker = ScrollTracker()
-        _ = tracker.update(endPosition: 8000, containerHeight: 700)
+        _ = tracker.update(endPosition: 2200, containerHeight: 700)
+        tracker.headerHeightChanged(by: -600)
 
-        tracker.contentWillShrink()
-        let result = tracker.update(endPosition: 2000, containerHeight: 700)
+        let result = tracker.update(endPosition: 700, containerHeight: 700)
+        XCTAssertEqual(result.readingProgress ?? -1, 1, accuracy: 0.001)
+    }
 
-        XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.01)
+    // MARK: - Header Changes
+
+    func testHeaderTrackerReportsGrowthOnly() {
+        var header = ReaderHeaderTracker()
+        XCTAssertEqual(header.shift(for: ReaderScrollMetrics(headerHeight: 200)), 0, "The first height is no change")
+        XCTAssertEqual(header.shift(for: ReaderScrollMetrics(headerHeight: 500)), 300)
+        XCTAssertEqual(header.shift(for: ReaderScrollMetrics(headerHeight: 400)), -100)
+    }
+
+    func testTextStaysInPlaceBelowAChangedHeader() {
+        var header = ReaderHeaderTracker()
+        // Scrolled by 1000, the header ended 400 above the screen and grew by 100, then by another 20
+        // before the first change was scrolled.
+        let first = ReaderScrollMetrics(endPosition: 4100, headerHeight: 300, headerEnd: -300)
+        XCTAssertEqual(header.offset(after: 100, metrics: first, contentEnd: 5100), 1100)
+        let second = ReaderScrollMetrics(endPosition: 4120, headerHeight: 320, headerEnd: -280)
+        XCTAssertEqual(header.offset(after: 20, metrics: second, contentEnd: 5120), 1120)
+    }
+
+    func testVisibleHeaderDoesNotScroll() {
+        var header = ReaderHeaderTracker()
+        let metrics = ReaderScrollMetrics(endPosition: 5000, headerHeight: 300, headerEnd: 350)
+        XCTAssertNil(header.offset(after: 100, metrics: metrics, contentEnd: 5000))
     }
 
     func testProgressAt100Percent() {

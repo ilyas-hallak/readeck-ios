@@ -535,6 +535,30 @@ struct PendingBookmarkChangesRepositoryTests {
         #expect(await sut.pendingChanges()["bm1"]?.isArchived == true)
     }
 
+    @Test("The cached article is only written when its texts changed")
+    func sameTextsAreNotWritten() async throws {
+        let (_, _, coreDataManager) = makeSyncSUT()
+        try await insertCached(id: "bm1", isArchived: false, in: coreDataManager)
+        let sut = OfflineCacheRepository(coreDataManager: coreDataManager)
+        let saves = SaveCounter()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .NSManagedObjectContextDidSave, object: nil, queue: nil
+        ) { notification in
+            let coordinator = (notification.object as? NSManagedObjectContext)?.persistentStoreCoordinator
+            if coordinator === coreDataManager.context.persistentStoreCoordinator { saves.count += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        await sut.updateCachedTexts(BookmarkTexts(title: "New", description: "Text"), bookmarkId: "bm1")
+        #expect(saves.count == 1)
+        await sut.updateCachedTexts(BookmarkTexts(title: "New", description: "Text"), bookmarkId: "bm1")
+        #expect(saves.count == 1)
+    }
+
+    private final class SaveCounter: @unchecked Sendable {
+        var count = 0
+    }
+
     private func insertCached(id: String, isArchived: Bool, in coreDataManager: CoreDataManager) async throws {
         let context = coreDataManager.context
         try await context.perform {

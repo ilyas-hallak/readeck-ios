@@ -16,10 +16,17 @@ enum ReaderDescription {
     }
 
     private static func plainText(_ description: String) -> String {
-        // Parsing plain text as HTML would swallow its line breaks.
-        let hasMarkup = description.range(of: "<[a-zA-Z/!][^>]*>|&#?[a-zA-Z0-9]+;", options: .regularExpression) != nil
-        return (hasMarkup ? description.stripHTML : description)
+        description
+            .replacingOccurrences(of: tag("br"), with: "\n", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "\\s*" + tag("p|div|li|ul|ol|blockquote|h[1-6]") + "\\s*", with: "\n", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: tag("a|b|i|u|em|strong|small|span|code|sub|sup|img"), with: "", options: [.regularExpression, .caseInsensitive])
+            .decodingEntities
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Matches only known tags with proper attributes, a comparison like `a<b && c>d` stays.
+    private static func tag(_ names: String) -> String {
+        "</?(\(names))(\\s+[a-z-]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s\"'>]+))*\\s*/?>"
     }
 
     private static func repeatsOpening(_ text: String, of articleHTML: String) -> Bool {
@@ -49,5 +56,12 @@ enum ReaderDescription {
 
     private static func lettersAndDigits(_ text: String) -> String {
         text.lowercased().filter { $0.isLetter || $0.isNumber }
+    }
+}
+
+private extension String {
+    /// One by one, because parsing the whole text as HTML would swallow its line breaks.
+    var decodingEntities: String {
+        replacing(/&(#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/) { String($0.output.0).stripHTML }
     }
 }

@@ -35,7 +35,11 @@ struct ReaderDescriptionTests {
     @Test("Turns HTML into text and keeps line breaks of plain text", arguments: [
         ("A <b>bold</b> claim &amp; more", "A bold claim & more"),
         ("one\n\ntwo", "one\n\ntwo"),
-        ("5 < 6 & 7 > 3", "5 < 6 & 7 > 3")
+        ("5 < 6 & 7 > 3", "5 < 6 & 7 > 3"),
+        ("if a<b && c>d or a<b and c>d", "if a<b && c>d or a<b and c>d"),
+        ("one\n<a href=\"https://example.com/?a=1&amp;b=2\">two</a>\nthree", "one\ntwo\nthree"),
+        ("<p>one</p><p>two<br/>three</p>", "one\ntwo\nthree"),
+        ("&lt;b&gt; &amp;lt; it&#39;s &hellip;", "<b> &lt; it's …")
     ])
     func plainText(description: String, expected: String) {
         #expect(ReaderDescription.text(for: description, articleHTML: "") == expected)
