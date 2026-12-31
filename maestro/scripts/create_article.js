@@ -14,8 +14,10 @@ if (!created.ok) throw new Error('Saving the article failed with ' + created.sta
 const idHeader = Object.keys(created.headers).find((name) => name.toLowerCase() === 'bookmark-id')
 output.articleId = String(created.headers[idHeader])
 
+// There is no sleep here, the requests themselves are the pause.
+const startedAt = Date.now()
 let ready = false
-for (let attempt = 0; attempt < 100 && !ready; attempt++) {
+while (!ready && Date.now() - startedAt < 20000) {
     ready = json(http.get(E2E_ENDPOINT + '/api/bookmarks/' + output.articleId, { headers: headers }).body).has_article
 }
 if (!ready) throw new Error('The server did not finish the article')
