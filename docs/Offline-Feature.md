@@ -98,7 +98,6 @@ Retrieve cached bookmarks for offline reading:
 Retrieve cached article HTML:
 - Looks up article by bookmark ID
 - Returns full HTML content
-- Updates `lastAccessDate` for cache management
 - Returns nil if not cached
 
 ### 3. Repository Layer
