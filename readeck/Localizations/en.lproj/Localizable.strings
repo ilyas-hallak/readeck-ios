@@ -140,7 +140,16 @@
 "Restore" = "Restore";
 "Resume listening" = "Resume listening";
 "Save bookmark" = "Save bookmark";
-"%lld links recognized" = "%lld links recognized";
+"%lld links recognized, labels apply to all" = "%lld links recognized, labels apply to all";
+"1 line not recognized" = "1 line not recognized";
+"%lld lines not recognized" = "%lld lines not recognized";
+"The lines that were not recognized are still in the field. Links start with https://." = "The lines that were not recognized are still in the field. Links start with https://.";
+"No link was saved. They are all still in the field." = "No link was saved. They are all still in the field.";
+"No connection to the server" = "No connection to the server";
+"Saved" = "Saved";
+"Stopped" = "Stopped";
+"Search or add new label..." = "Search or add new label...";
+"Available labels" = "Available labels";
 "1 link recognized" = "1 link recognized";
 "%lld links in clipboard:" = "%lld links in clipboard:";
 "Save %lld bookmarks" = "Save %lld bookmarks";

@@ -26,7 +26,11 @@ final class AddBookmarkViewModel {
 
     // MARK: - Form Data
     var url = "" {
-        didSet { links = LinkExtractor.links(in: url) }
+        didSet {
+            links = LinkExtractor.links(in: url)
+            // A single line is still being typed or sent as it is.
+            unrecognizedLines = trimmedURL.contains(where: \.isNewline) ? LinkExtractor.unrecognizedLines(in: url) : []
+        }
     }
     var title = ""
     var labelsText = ""
@@ -41,6 +45,7 @@ final class AddBookmarkViewModel {
     // MARK: - UI State
 
     var isLoading = false
+    private(set) var alertTitle = "Error".localized
     var errorMessage: String?
     var showErrorAlert = false
     var hasCreated = false
@@ -68,6 +73,8 @@ final class AddBookmarkViewModel {
 
     /// Stored instead of computed, the form reads it several times per redraw.
     private(set) var links: [String] = []
+    /// Lines that look like an address without `https://`. They stay in the form after saving.
+    private(set) var unrecognizedLines: [String] = []
 
     var hasSeveralLinks: Bool { links.count > 1 }
 
@@ -75,12 +82,21 @@ final class AddBookmarkViewModel {
     var recognizedLinksText: String? {
         guard let first = links.first, hasSeveralLinks || first != trimmedURL else { return nil }
         return hasSeveralLinks
-            ? String(format: "%lld links recognized".localized, links.count)
+            ? String(format: "%lld links recognized, labels apply to all".localized, links.count)
             : "1 link recognized".localized
     }
 
+    var unrecognizedLinesText: String? {
+        switch unrecognizedLines.count {
+        case 0: nil
+        case 1: "1 line not recognized".localized
+        default: String(format: "%lld lines not recognized".localized, unrecognizedLines.count)
+        }
+    }
+
     var isValid: Bool {
-        !links.isEmpty || (!trimmedURL.isEmpty && URL(string: trimmedURL) != nil)
+        guard links.isEmpty else { return true }
+        return !trimmedURL.isEmpty && !trimmedURL.contains(where: \.isNewline) && URL(string: trimmedURL) != nil
     }
 
     var parsedLabels: [String] {
@@ -117,8 +133,7 @@ final class AddBookmarkViewModel {
             let labels = try await getLabelsUseCase.execute()
             allLabels = labels.sorted { $0.count > $1.count }
         } catch {
-            errorMessage = "Failed to load labels"
-            showErrorAlert = true
+            showAlert("Failed to load labels")
         }
     }
 
@@ -177,13 +192,13 @@ final class AddBookmarkViewModel {
     private func createSingleBookmark(for link: String) async {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try await send(link, title: cleanTitle.isEmpty ? nil : cleanTitle)
-            clearForm()
-            hasCreated = true
+            try await send(link, title: cleanTitle.isEmpty ? nil : cleanTitle, labels: selectedLabels)
+            savedLinks.insert(link)
+            finishSaving()
         } catch let error as CreateBookmarkError {
-            showError(error.localizedDescription)
+            showAlert(error.localizedDescription)
         } catch {
-            showError("Error creating bookmark")
+            showAlert("Error creating bookmark")
         }
     }
 
@@ -194,35 +209,78 @@ final class AddBookmarkViewModel {
             saveProgress = nil
             isStopping = false
         }
+        // The title field is hidden now, its text would end up on the last remaining link.
+        title = ""
+        let labels = selectedLabels
         var unsaved: [String] = []
+        var isServerUnreachable = false
 
         for (index, link) in links.enumerated() {
             saveProgress = SaveProgress(current: index + 1, total: links.count)
+            var endsRun = false
             do {
-                try await send(link, title: nil)
+                try await send(link, title: nil, labels: labels)
                 savedLinks.insert(link)
             } catch {
                 Logger.viewModel.error("Failed to save one of several links: \(error)")
                 unsaved.append(link)
-                // Without a connection every other link would run into the same timeout.
-                if error is URLError { isStopping = true }
+                isServerUnreachable = Self.isServerUnreachable(error)
+                endsRun = isServerUnreachable || Self.statusCode(of: error) == 401
             }
-            if isStopping {
+            if endsRun || isStopping {
                 unsaved += links[(index + 1)...]
                 break
             }
         }
 
         if unsaved.isEmpty {
-            clearForm()
-            hasCreated = true
+            finishSaving()
         } else {
-            url = unsaved.joined(separator: "\n")
-            showError(String(
+            showUnsaved(unsaved, total: links.count, isServerUnreachable: isServerUnreachable)
+        }
+    }
+
+    /// Closes the form, unless it had lines that were not recognized.
+    private func finishSaving() {
+        guard !unrecognizedLines.isEmpty else {
+            resetForm()
+            hasCreated = true
+            return
+        }
+        title = ""
+        url = unrecognizedLines.joined(separator: "\n")
+        showAlert(
+            "The lines that were not recognized are still in the field. Links start with https://.".localized,
+            title: "Saved".localized
+        )
+    }
+
+    private func showUnsaved(_ unsaved: [String], total: Int, isServerUnreachable: Bool) {
+        url = (unsaved + unrecognizedLines).joined(separator: "\n")
+
+        let result = unsaved.count == total
+            ? "No link was saved. They are all still in the field.".localized
+            : String(
                 format: "%lld of %lld links were saved. The others are still in the field.".localized,
-                links.count - unsaved.count,
-                links.count
-            ))
+                total - unsaved.count,
+                total
+            )
+        if isServerUnreachable {
+            showAlert(result, title: "No connection to the server".localized)
+        } else {
+            showAlert(result, title: isStopping ? "Stopped".localized : "Error".localized)
+        }
+    }
+
+    /// Every other link would run into the same error.
+    private static func isServerUnreachable(_ error: Error) -> Bool {
+        error is URLError || [502, 503, 504].contains(statusCode(of: error))
+    }
+
+    private static func statusCode(of error: Error) -> Int? {
+        switch error as? APIError {
+        case .serverError(let code), .serverErrorWithMessage(let code, _): code
+        default: nil
         }
     }
 
@@ -231,17 +289,18 @@ final class AddBookmarkViewModel {
         isStopping = true
     }
 
-    private func send(_ link: String, title: String?) async throws {
+    private func send(_ link: String, title: String?, labels: Set<String>) async throws {
         let request = CreateBookmarkRequest(
             url: link,
             title: title,
-            labels: selectedLabels.isEmpty ? nil : Array(selectedLabels)
+            labels: labels.isEmpty ? nil : Array(labels)
         )
         let message = try await createBookmarkUseCase.execute(createRequest: request)
         Logger.viewModel.info("Server response: \(message)")
     }
 
-    private func showError(_ message: String) {
+    private func showAlert(_ message: String, title: String = "Error".localized) {
+        alertTitle = title
         errorMessage = message
         showErrorAlert = true
     }
@@ -255,14 +314,14 @@ final class AddBookmarkViewModel {
 
         guard let text = readClipboard() else { return }
         let found = LinkExtractor.links(in: text)
-        let offered = found.filter { !savedLinks.contains($0) }
+        let offered = found.filter { !savedLinks.contains($0) && !links.contains($0) }
 
         if offered.isEmpty {
-            guard found.isEmpty, URL(string: text) != nil, text != trimmedURL else { return }
+            guard found.isEmpty, URL(string: text) != nil, !trimmedURL.contains(text) else { return }
             clipboardURL = text
         } else {
-            guard offered != links else { return }
-            clipboardURL = offered.joined(separator: "\n")
+            let unrecognized = LinkExtractor.unrecognizedLines(in: text).filter { !unrecognizedLines.contains($0) }
+            clipboardURL = (offered + unrecognized).joined(separator: "\n")
             clipboardLinkCount = offered.count
         }
         showClipboardButton = true
@@ -270,7 +329,7 @@ final class AddBookmarkViewModel {
 
     func pasteFromClipboard() {
         guard let clipboardURL else { return }
-        url = clipboardURL
+        url = trimmedURL.isEmpty ? clipboardURL : "\(trimmedURL)\n\(clipboardURL)"
         showClipboardButton = false
     }
 
@@ -280,7 +339,13 @@ final class AddBookmarkViewModel {
 
     // MARK: - Form Management
 
+    /// Does nothing while saving, the run still needs what is in the form.
     func clearForm() {
+        guard !isLoading else { return }
+        resetForm()
+    }
+
+    private func resetForm() {
         url = ""
         title = ""
         labelsText = ""

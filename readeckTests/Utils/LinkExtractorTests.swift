@@ -11,7 +11,9 @@ struct LinkExtractorTests {
         "https://a.com/1; https://b.com/2;https://c.com/3",
         "Read https://a.com/1, then (https://b.com/2) and finally https://c.com/3!",
         "- [A](https://a.com/1)\n- [https://b.com/2](https://b.com/2)\n- <https://c.com/3>",
-        "<a href=\"https://a.com/1\">A</a> \"https://b.com/2\" “https://c.com/3”"
+        "<a href=\"https://a.com/1\">A</a> \"https://b.com/2\" “https://c.com/3”",
+        "`https://a.com/1` `https://b.com/2` ‚https://c.com/3‘",
+        "https://a.com/1、https://b.com/2、https://c.com/3、"
     ])
     func separators(text: String) {
         #expect(LinkExtractor.links(in: text) == ["https://a.com/1", "https://b.com/2", "https://c.com/3"])
@@ -48,5 +50,34 @@ struct LinkExtractorTests {
     func trailingDot() {
         #expect(LinkExtractor.links(in: "See https://a.com/Inc.") == ["https://a.com/Inc"])
         #expect(LinkExtractor.links(in: "https://a.com/Inc.\nhttps://b.com") == ["https://a.com/Inc.", "https://b.com"])
+    }
+
+    @Test("Text that starts with its only link is taken as it is", arguments: [
+        "https://a.com/foo bar",
+        "https://a.com/x;",
+        "https://a.com/login?urls=https://x.com,https://y.com"
+    ])
+    func singleLink(text: String) {
+        #expect(LinkExtractor.links(in: " \(text)\n") == [text])
+    }
+
+    @Test("A list inside a parameter stays in one piece next to other links")
+    func listInParameter() {
+        let first = "https://a.com/login?urls=https://x.com,https://y.com"
+        #expect(LinkExtractor.links(in: "\(first), https://b.com/2") == [first, "https://b.com/2"])
+    }
+
+    @Test("Finds lines that look like an address without a link", arguments: [
+        "example.com/2", "www.example.com", "example.com:8080/x?y=1", "192.168.1.2:8080/x", "htps://a.com/2", "münchen.de"
+    ])
+    func unrecognizedLines(line: String) {
+        #expect(LinkExtractor.unrecognizedLines(in: "https://a.com/1\n \(line)\nhttps://b.com/3") == [line])
+    }
+
+    @Test("Ignores lines that are plain text", arguments: [
+        "", "Links", "See example.com for more", "3.14", "12.30", "me@example.com", "End.", "- https://c.com/4"
+    ])
+    func plainLines(line: String) {
+        #expect(LinkExtractor.unrecognizedLines(in: "https://a.com/1\n\(line)").isEmpty)
     }
 }

@@ -44,7 +44,7 @@ struct AddBookmarkView: View {
                     }
                 }
             }
-            .alert("Error", isPresented: $viewModel.showErrorAlert) {
+            .alert(viewModel.alertTitle, isPresented: $viewModel.showErrorAlert) {
                 Button("OK", role: .cancel) { }
             } message: {
                 Text(viewModel.errorMessage ?? "Unknown error")
@@ -151,6 +151,13 @@ struct AddBookmarkView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .accessibilityIdentifier(AccessibilityID.AddBookmark.recognizedLinks)
+            }
+
+            if let unrecognizedLinesText = viewModel.unrecognizedLinesText {
+                Text(unrecognizedLinesText)
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .accessibilityIdentifier(AccessibilityID.AddBookmark.unrecognizedLines)
             }
 
             clipboardButton

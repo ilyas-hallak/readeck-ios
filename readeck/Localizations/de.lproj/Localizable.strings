@@ -144,7 +144,16 @@
 "Restore" = "Wiederherstellen";
 "Resume listening" = "Zuhören fortsetzen";
 "Save bookmark" = "Lesezeichen speichern";
-"%lld links recognized" = "%lld Links erkannt";
+"%lld links recognized, labels apply to all" = "%lld Links erkannt, Labels gelten für alle";
+"1 line not recognized" = "1 Zeile nicht erkannt";
+"%lld lines not recognized" = "%lld Zeilen nicht erkannt";
+"The lines that were not recognized are still in the field. Links start with https://." = "Die nicht erkannten Zeilen stehen noch im Feld. Links beginnen mit https://.";
+"No link was saved. They are all still in the field." = "Kein Link wurde gespeichert. Alle stehen noch im Feld.";
+"No connection to the server" = "Keine Verbindung zum Server";
+"Saved" = "Gespeichert";
+"Stopped" = "Angehalten";
+"Search or add new label..." = "Suchen oder neues Label hinzufügen...";
+"Available labels" = "Verfügbare Labels";
 "1 link recognized" = "1 Link erkannt";
 "%lld links in clipboard:" = "%lld Links in Zwischenablage:";
 "Save %lld bookmarks" = "%lld Lesezeichen speichern";

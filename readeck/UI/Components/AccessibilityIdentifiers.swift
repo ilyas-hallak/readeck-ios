@@ -21,6 +21,7 @@ enum AccessibilityID {
         static let closeButton = "addBookmark.closeButton"
         static let keyboardDoneButton = "addBookmark.keyboardDoneButton"
         static let recognizedLinks = "addBookmark.recognizedLinks"
+        static let unrecognizedLines = "addBookmark.unrecognizedLines"
         static let pasteButton = "addBookmark.pasteButton"
         static let stopButton = "addBookmark.stopButton"
     }
