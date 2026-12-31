@@ -74,6 +74,10 @@ final class StubAPI: PAPI, @unchecked Sendable {
         try await updateBookmarkHandler(id, updateRequest)
     }
 
+    func updateBookmarkTexts(id: String, changes: BookmarkTextsDto) async throws -> BookmarkTextsDto {
+        throw StubError.notStubbed("updateBookmarkTexts")
+    }
+
     func deleteBookmark(id: String) async throws {
         deleteBookmarkCalls.append(id)
         guard let deleteBookmarkHandler else { throw StubError.notStubbed("deleteBookmark") }

@@ -73,9 +73,33 @@ Gesucht wurde in `docs/`, CHANGELOG und den Issues #166, #844, #904.
 | Teilen per öffentlichem Link (`GET share/link`) und per E-Mail (`POST share/email`) | 0.19.0 | Commits `9d049d72`, `99668813`; E-Mail zusätzlich nur mit Feature `email` |
 | `read_progress`, `read_anchor`, `word_count`, `reading_time` | 0.17.0 | `docs/api/bookmarks/types.yaml`, fehlt in 0.16.0 |
 | `read_status`, mehrwertiger `type`-Filter | 0.17.0 | CHANGELOG |
+| Beschreibung per `PATCH /api/bookmarks/{id}` ändern | 0.22.0 | gemessen: 0.22.3 speichert, 0.21.6 verwirft still, siehe unten |
 | 422 mit Fehlerobjekt bei ungültigen Filtern | 0.21.4 | CHANGELOG |
 | Suche mit `*` und `-` | 0.13.0 | neuer Query-Builder, Commit `7048c526` |
 | Pagination-Header (`Total-Count` usw.) | 0.1.0 | `internal/server/pagination.go`, kein Bruch |
+
+## Titel, Beschreibung und Notiz ändern
+
+Gemessen am 2026-12-31 mit `PATCH /api/bookmarks/{id}` gegen lokale Server.
+0.20.x gibt es nicht mehr als Image, dort gilt 0.21.6 ungeprüft als Stellvertreter.
+
+| Verhalten | 0.21.6 | 0.22.3 | 0.23.6 |
+|---|---|---|---|
+| Titel ändern | ja | ja | ja |
+| leerer Titel | 200, still ignoriert | 400 | 422 |
+| Titel über 1024 Zeichen | wird gespeichert | 400 | 422 |
+| Beschreibung ändern | **200, still verworfen** | ja | ja |
+| Notiz ändern | 200, still verworfen | 200, still verworfen | ja |
+| Zeilenumbrüche in Titel und Beschreibung | Titel: bleiben | bleiben | werden zu Leerzeichen |
+
+- Ein 200 beweist nicht, dass gespeichert wurde.
+  Die Antwort enthält nur die gespeicherten Felder, ein fehlendes Feld wurde verworfen.
+- Die Grenze von 1024 zählt Unicode-Zeichen (Code Points), nicht Bytes und nicht sichtbare Zeichen.
+  1024 Emojis gehen, 600 Buchstaben mit einzeln kodiertem Akzent (1200 Code Points) nicht.
+  Leerraum am Rand wird vorher entfernt.
+- Der Server prüft keine Konflikte, der letzte Schreiber gewinnt.
+- `GET /api/bookmarks/{id}` hat `Last-Modified`, aber kein `max-age`.
+  iOS rät daraus eine Haltbarkeit und zeigt sonst alte Texte, deshalb umgeht die App dort den HTTP-Cache.
 
 ## Auth-Historie
 

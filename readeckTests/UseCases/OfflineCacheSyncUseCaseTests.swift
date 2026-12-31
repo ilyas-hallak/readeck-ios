@@ -35,6 +35,7 @@ struct OfflineCacheSyncUseCaseTests {
         func fetchBookmark(id: String) async throws -> BookmarkDetail { throw APIError.invalidResponse }
         func createBookmark(createRequest: CreateBookmarkRequest) async throws -> String { "" }
         func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws {}
+        func updateBookmarkTexts(id: String, changes: [BookmarkTexts.Field: String]) async throws -> [BookmarkTexts.Field: String] { [:] }
         func deleteBookmark(id: String) async throws {}
         func searchBookmarks(search: String) async throws -> BookmarksPage { throw APIError.invalidResponse }
         func createShareLink(id: String) async throws -> URL { throw APIError.invalidResponse }

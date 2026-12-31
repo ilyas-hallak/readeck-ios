@@ -1,0 +1,60 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Changes title, description and note of an article in the reader and finds them
+# in the reader, the editor and the list. Closing with unsaved text asks first.
+- runScript:
+    file: scripts/seed_bookmark.js
+    env:
+      TITLE: "E2E edit article"
+- runFlow: subflows/launch_signed_in.yaml
+- runFlow:
+    file: subflows/open_article.yaml
+    env:
+      BOOKMARK_ID: "${output.bookmark}"
+- tapOn:
+    id: "reader.menuButton"
+- tapOn:
+    id: "editBookmark.menuItem"
+# An empty title cannot be saved.
+- tapOn:
+    id: "editBookmark.titleField"
+- eraseText: 40
+- assertVisible:
+    id: "editBookmark.saveButton"
+    enabled: false
+- inputText: "E2E renamed"
+- tapOn:
+    id: "editBookmark.descriptionField"
+- inputText: "About renaming"
+- tapOn:
+    id: "editBookmark.noteField"
+- inputText: "Remember this"
+- tapOn:
+    id: "editBookmark.closeButton"
+- tapOn: "Keep Editing|Weiter bearbeiten|Fortsätt redigera"
+- tapOn:
+    id: "editBookmark.saveButton"
+- extendedWaitUntil:
+    notVisible:
+      id: "editBookmark.titleField"
+    timeout: 10000
+- assertVisible: "E2E renamed"
+- assertVisible: "About renaming"
+- assertVisible: "Remember this"
+- takeScreenshot: edited_article
+- tapOn:
+    id: "BackButton"
+- extendedWaitUntil:
+    visible:
+      id: "bookmarks.row.${output.bookmark}"
+    timeout: 10000
+- assertVisible: "E2E renamed.*"
+- longPressOn:
+    id: "bookmarks.row.${output.bookmark}"
+- tapOn:
+    id: "editBookmark.menuItem"
+- assertVisible:
+    id: "editBookmark.noteField"
+    text: "Remember this"

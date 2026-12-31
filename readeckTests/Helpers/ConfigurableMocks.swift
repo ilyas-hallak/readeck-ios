@@ -85,6 +85,30 @@ class ConfigurableDeleteBookmarkUseCase: PDeleteBookmarkUseCase, @unchecked Send
     }
 }
 
+class ConfigurableEditBookmarkTextsUseCase: PEditBookmarkTextsUseCase, @unchecked Sendable {
+    /// Saves everything unless a test sets a result.
+    var result: Result<BookmarkTexts, Error>?
+    var current: Result<BookmarkTexts, Error> = .failure(URLError(.timedOut))
+    private(set) var calls: [(original: BookmarkTexts, edited: BookmarkTexts, attempts: [BookmarkTexts])] = []
+
+    func execute(
+        bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts, attempts: [BookmarkTexts]
+    ) async throws -> BookmarkTexts {
+        calls.append((original, edited, attempts))
+        return try result?.get() ?? edited
+    }
+
+    func currentTexts(bookmarkId: String) async throws -> BookmarkTexts { try current.get() }
+}
+
+class ConfigurableSearchBookmarksUseCase: PSearchBookmarksUseCase, @unchecked Sendable {
+    var result: Result<BookmarksPage, Error> = .success(
+        BookmarksPage(bookmarks: [], currentPage: 1, totalCount: 0, totalPages: 1, links: nil)
+    )
+
+    func execute(search: String) async throws -> BookmarksPage { try result.get() }
+}
+
 class ConfigurableGetBookmarkUseCase: PGetBookmarkUseCase, @unchecked Sendable {
     var result: Result<BookmarkDetail, Error> = .success(
         BookmarkDetail(id: "123", title: "Test", url: "https://example.com", description: "Test", siteName: "Test", authors: ["Test"], created: "2021-01-01", updated: "2021-01-01", wordCount: 100, readingTime: 2, hasArticle: true, loaded: true, isMarked: false, isArchived: false, labels: [], thumbnailUrl: "", imageUrl: "", lang: "en", readProgress: 0)

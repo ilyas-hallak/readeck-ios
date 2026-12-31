@@ -94,6 +94,25 @@ struct ScrollTracker {
         return Result(readingProgress: progress, shouldUpdateProgress: shouldUpdate, isToolbarVisible: toolbarChange)
     }
 
+    /// Call before `update`. The end of the content moves with the header, which is no scrolling.
+    mutating func headerHeightChanged(by shift: CGFloat) {
+        guard initialContentEndPosition > 0 else { return }
+        initialContentEndPosition += shift
+        previousEndPosition = previousEndPosition.map { $0 + shift }
+    }
+
+    /// Keeps the toolbar as it is when the reader moved the content itself.
+    mutating func ignoreLastMove() {
+        previousEndPosition = nil
+        accumulatedScrollUp = 0
+        accumulatedScrollDown = 0
+    }
+
+    /// Where to scroll so that `update` reports this progress in percent.
+    static func offset(forReadProgress percent: Int, contentEnd: Double, containerHeight: Double) -> Double {
+        max(contentEnd - containerHeight, 0) * Double(percent) / 100
+    }
+
     // MARK: - Private
 
     private mutating func updateToolbar(endPosition: CGFloat, scrolled: CGFloat, containerHeight: CGFloat) -> Bool? {
@@ -140,5 +159,58 @@ struct ScrollTracker {
         }
 
         return nil
+    }
+}
+
+/// Positions inside the reader's scroll view, reported together so that a header changing
+/// its height is never mistaken for scrolling.
+struct ReaderScrollMetrics: Equatable {
+    /// Where the content ends.
+    var endPosition: Double = 0
+    /// How far the content is scrolled, 0 at the top. This is also what `ScrollPosition` takes.
+    var scrolled: Double = 0
+    var headerHeight: Double = 0
+    /// Where the header ends, negative once it is scrolled out of view.
+    var headerEnd: Double = 0
+}
+
+/// Notices when the header with title, description, note and jump button gets taller or shorter.
+struct ReaderHeaderTracker {
+    private var height: Double?
+    private var pendingOffset: Double?
+    /// Where the header ends inside the content.
+    private(set) var end: Double = 0
+    /// True while the content moves because of the header, not because the user scrolls.
+    private(set) var isAdjusting = false
+
+    /// How much the header grew since the last call.
+    mutating func shift(for metrics: ReaderScrollMetrics) -> Double {
+        defer {
+            height = metrics.headerHeight
+            end = metrics.scrolled + metrics.headerEnd
+        }
+        return height.map { metrics.headerHeight - $0 } ?? 0
+    }
+
+    /// Where to scroll so the text on screen stays in place, or nil if nothing above it changed.
+    mutating func offset(after shift: Double, metrics: ReaderScrollMetrics) -> Double? {
+        let wasAdjusting = pendingOffset != nil
+        defer { isAdjusting = wasAdjusting || pendingOffset != nil }
+        guard shift != 0, metrics.headerEnd - shift <= 0 else {
+            // SwiftUI scrolls once per frame, so a second change in it needs one more try.
+            defer { pendingOffset = nil }
+            guard shift == 0, let pendingOffset, abs(pendingOffset - metrics.scrolled) > 1 else { return nil }
+            return pendingOffset
+        }
+        // A second change can come before the first one was scrolled.
+        let offset = (pendingOffset ?? metrics.scrolled) + shift
+        pendingOffset = offset
+        return offset
+    }
+
+    /// Where to scroll to show a position inside the article, with some room above it
+    /// so that it does not end up under the navigation bar.
+    func offset(forArticlePosition position: Double) -> Double {
+        max(end + position - 160, 0)
     }
 }

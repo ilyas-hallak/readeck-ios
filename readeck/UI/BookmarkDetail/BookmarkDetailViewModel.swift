@@ -22,6 +22,9 @@ final class BookmarkDetailViewModel {
     private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
 
     var bookmarkDetail = BookmarkDetail.empty
+    /// The description for the header, see `ReaderDescription`.
+    private(set) var readerDescription: String?
+    @ObservationIgnored private var readerDescriptionSource: [String]?
     var articleContent = ""
     var articleParagraphs: [String] = []
     var annotations: [Annotation] = []
@@ -140,6 +143,36 @@ final class BookmarkDetailViewModel {
                 }
             }
             .store(in: &cancellables)
+
+        NotificationCenter.default
+            .publisher(for: .bookmarkTextsChanged)
+            .compactMap { $0.object as? BookmarkTextsChange }
+            .sink { [weak self] change in
+                Task { @MainActor in
+                    self?.apply(change)
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    private func apply(_ change: BookmarkTextsChange) {
+        guard change.bookmarkId == bookmarkDetail.id else { return }
+        bookmarkDetail.texts = change.texts
+        updateReaderDescription()
+    }
+
+    /// Waits for the article, so a description that only repeats its opening never flashes up.
+    private func updateReaderDescription() {
+        guard !isLoadingArticle else {
+            readerDescription = nil
+            readerDescriptionSource = nil
+            return
+        }
+        // Opening an article comes by here several times with the same texts.
+        let source = [bookmarkDetail.description, articleContent]
+        guard source != readerDescriptionSource else { return }
+        readerDescriptionSource = source
+        readerDescription = ReaderDescription.text(for: source[0], articleHTML: source[1])
     }
 
     /// Opens the reader. A cached article is shown at once and the server is only
@@ -222,6 +255,7 @@ final class BookmarkDetailViewModel {
         bookmarkDetail = detail
         // Always take the higher value between server and local progress
         readProgress = max(readProgress, detail.readProgress ?? 0)
+        updateReaderDescription()
     }
 
     /// After a bookmark is created the server fetches and extracts the page
@@ -276,11 +310,13 @@ final class BookmarkDetailViewModel {
         }
 
         isLoadingArticle = false
+        updateReaderDescription()
     }
 
     private func showCachedArticle(_ cachedHTML: String, id: String) {
         presentArticle(cachedHTML)
         isLoadingArticle = false
+        updateReaderDescription()
         Logger.viewModel.info("📱 Loaded article \(id) from cache (\(cachedHTML.utf8.count) bytes)")
 
         // Debug: Check for Base64 images

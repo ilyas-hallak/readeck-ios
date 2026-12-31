@@ -22,6 +22,7 @@ struct GetBookmarksUseCaseTests {
         func fetchBookmarkArticle(id: String) async throws -> String { fatalError("unused") }
         func createBookmark(createRequest: CreateBookmarkRequest) async throws -> String { fatalError("unused") }
         func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws {}
+        func updateBookmarkTexts(id: String, changes: [BookmarkTexts.Field: String]) async throws -> [BookmarkTexts.Field: String] { fatalError("unused") }
         func deleteBookmark(id: String) async throws {}
         func searchBookmarks(search: String) async throws -> BookmarksPage {
             BookmarksPage(bookmarks: bookmarks, currentPage: 1, totalCount: bookmarks.count, totalPages: 1, links: nil)

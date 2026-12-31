@@ -16,6 +16,7 @@ protocol PAPI: Sendable {
     func getBookmarkArticle(id: String) async throws -> String
     func createBookmark(createRequest: CreateBookmarkRequestDto) async throws -> CreateBookmarkResponseDto
     func updateBookmark(id: String, updateRequest: UpdateBookmarkRequestDto) async throws
+    func updateBookmarkTexts(id: String, changes: BookmarkTextsDto) async throws -> BookmarkTextsDto
     func deleteBookmark(id: String) async throws
     func searchBookmarks(search: String) async throws -> BookmarksPageDto
     func getBookmarkLabels() async throws -> [BookmarkLabelDto]
@@ -158,14 +159,16 @@ final class API: PAPI {
         endpoint: String,
         method: HTTPMethod = .GET,
         body: Data? = nil,
+        cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy,
         responseType: T.Type
     ) async throws -> T {
-        let request = try await buildRequest(
+        var request = try await buildRequest(
             url: endpoint,
             method: method,
             body: body,
             useBaseURL: true
         )
+        request.cachePolicy = cachePolicy
 
         let (data, response) = try await session.data(for: request)
 
@@ -357,6 +360,8 @@ final class API: PAPI {
 
         let result = try await makeJSONRequest(
             endpoint: endpoint,
+            // The server sends no max-age, so iOS would guess one and hide recent edits.
+            cachePolicy: .reloadIgnoringLocalCacheData,
             responseType: BookmarkDetailDto.self
         )
 
@@ -592,6 +597,21 @@ final class API: PAPI {
 
         logger.logNetworkRequest(method: "PATCH", url: fullURL, statusCode: httpResponse.statusCode)
         logger.info("Successfully updated bookmark: \(id)")
+    }
+
+    func updateBookmarkTexts(id: String, changes: BookmarkTextsDto) async throws -> BookmarkTextsDto {
+        let endpoint = "/api/bookmarks/\(id)"
+        logger.logNetworkRequest(method: "PATCH", url: await self.baseURL + endpoint)
+
+        let saved = try await makeJSONRequest(
+            endpoint: endpoint,
+            method: .PATCH,
+            body: JSONEncoder().encode(changes),
+            responseType: BookmarkTextsDto.self
+        )
+
+        logger.info("Successfully updated texts of bookmark: \(id)")
+        return saved
     }
 
     func deleteBookmark(id: String) async throws {

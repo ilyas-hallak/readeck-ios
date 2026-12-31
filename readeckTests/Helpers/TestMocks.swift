@@ -64,6 +64,10 @@ class TestMockAPI: PAPI {
         fatalError("Not implemented for tests")
     }
 
+    func updateBookmarkTexts(id: String, changes: BookmarkTextsDto) async throws -> BookmarkTextsDto {
+        fatalError("Not implemented for tests")
+    }
+
     func deleteBookmark(id: String) async throws {
         fatalError("Not implemented for tests")
     }
@@ -196,11 +200,14 @@ class TestableOfflineSyncManager: OfflineSyncManager, @unchecked Sendable {
     }
 
     override func getOfflineBookmarks() -> [ArticleURLEntity] {
-        return mockCoreDataManager.fetchAllBookmarks()
+        // The sync runs in the background, the context belongs to the main queue.
+        mockCoreDataManager.context.performAndWait { mockCoreDataManager.fetchAllBookmarks() }
     }
 
     override func deleteOfflineBookmark(_ entity: ArticleURLEntity) {
-        mockCoreDataManager.context.delete(entity)
-        try? mockCoreDataManager.context.save()
+        mockCoreDataManager.context.performAndWait {
+            mockCoreDataManager.context.delete(entity)
+            try? mockCoreDataManager.context.save()
+        }
     }
 }

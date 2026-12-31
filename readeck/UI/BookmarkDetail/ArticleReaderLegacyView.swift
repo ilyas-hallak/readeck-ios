@@ -3,9 +3,44 @@ import SafariServices
 
 // PreferenceKey for content height tracking
 struct ContentHeightPreferenceKey: PreferenceKey {
-    static let defaultValue: Double = 0
-    static func reduce(value: inout Double, nextValue: () -> Double) {
-        value = nextValue()
+    static let defaultValue = ReaderScrollMetrics()
+    static func reduce(value: inout ReaderScrollMetrics, nextValue: () -> ReaderScrollMetrics) {
+        // The header and the end marker each report their own part.
+        let next = nextValue()
+        value.endPosition += next.endPosition
+        value.scrolled += next.scrolled
+        value.headerHeight += next.headerHeight
+        value.headerEnd += next.headerEnd
+    }
+}
+
+extension View {
+    /// Reports this view as the reader's whole content, which starts `topInset` below the
+    /// scroll view's edge while scrolled to the top.
+    func reportsReaderContent(topInset: Double = 0) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ContentHeightPreferenceKey.self,
+                    value: ReaderScrollMetrics(scrolled: topInset - proxy.frame(in: .named("scrollView")).minY)
+                )
+            }
+        )
+    }
+
+    /// Reports this view as the reader's header, see `ReaderScrollMetrics`.
+    func reportsReaderHeader() -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ContentHeightPreferenceKey.self,
+                    value: ReaderScrollMetrics(
+                        headerHeight: proxy.size.height,
+                        headerEnd: proxy.frame(in: .named("scrollView")).maxY
+                    )
+                )
+            }
+        )
     }
 }
 
@@ -29,6 +64,7 @@ final class ReadingProgressModel {
 /// though nothing in the body reads the tracker.
 final class ScrollTrackerBox {
     var tracker = ScrollTracker()
+    var header = ReaderHeaderTracker()
     /// Legacy reader bookkeeping (it predates `ScrollTracker` and keeps its own math).
     var initialContentEndPosition: Double = 0
     var lastSentProgress: Double = 0
@@ -55,6 +91,7 @@ struct ArticleReaderLegacyView: View {
     @State private var viewModel: BookmarkDetailViewModel
     @State private var webViewHeight: Double = 300
     @State private var showingLabelsSheet = false
+    @State private var showingEditSheet = false
     @State private var showingAnnotationsSheet = false
     @State private var highlightToRemove: String?
     @State private var progressModel = ReadingProgressModel()
@@ -109,11 +146,14 @@ struct ArticleReaderLegacyView: View {
                             }
                             VStack(alignment: .leading, spacing: 16) {
                             Color.clear.frame(width: geometry.size.width, height: viewModel.hasVisibleHeroImage ? headerHeight : 84)
-                            titleSection
-                            Divider().padding(.horizontal)
-                            if showJumpToProgressButton {
-                                JumpButton(containerHeight: geometry.size.height)
+                            VStack(alignment: .leading, spacing: 16) {
+                                titleSection
+                                Divider().padding(.horizontal)
+                                if showJumpToProgressButton {
+                                    JumpButton(containerHeight: geometry.size.height)
+                                }
                             }
+                            .reportsReaderHeader()
                             if let settings = viewModel.settings, !viewModel.articleContent.isEmpty {
                                 WebView(
                                     htmlContent: viewModel.articleContent,
@@ -142,13 +182,9 @@ struct ArticleReaderLegacyView: View {
                                         highlightToRemove = annotationId
                                     },
                                     onScrollToPosition: { position in
-                                        // Calculate scroll position: add header height and webview offset
-                                        let imageHeight: CGFloat = viewModel.hasVisibleHeroImage ? headerHeight : 84
-                                        let targetPosition = imageHeight + position
-
                                         // Scroll to the annotation
                                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                            scrollPosition = ScrollPosition(y: targetPosition)
+                                            scrollPosition = ScrollPosition(y: scrollBox.header.offset(forArticlePosition: position))
                                         }
                                     }
                                 )
@@ -196,23 +232,33 @@ struct ArticleReaderLegacyView: View {
                                 GeometryReader { endGeo in
                                     Color.clear.preference(
                                         key: ContentHeightPreferenceKey.self,
-                                        value: endGeo.frame(in: .named("scrollView")).maxY
+                                        value: ReaderScrollMetrics(endPosition: endGeo.frame(in: .named("scrollView")).maxY)
                                     )
                                 }
                             )
                     }
+                    .reportsReaderContent()
                 }
                 .coordinateSpace(name: "scrollView")
                 .clipped()
                 .ignoresSafeArea(edges: .top)
                 .scrollPosition($scrollPosition)
-                .onPreferenceChange(ContentHeightPreferenceKey.self) { endPosition in
+                .onPreferenceChange(ContentHeightPreferenceKey.self) { metrics in
                     // Runs on every rendered frame while scrolling. Everything in here
                     // writes to a reference box instead of `@State`, and the progress
                     // value goes to `progressModel`, so a scroll no longer rebuilds the
                     // reader — which used to re-hash the whole article HTML in
                     // `WebView.updateUIView` each time.
                     let containerHeight = geometry.size.height
+                    let endPosition = metrics.endPosition
+
+                    let headerShift = scrollBox.header.shift(for: metrics)
+                    if scrollBox.initialContentEndPosition > 0 {
+                        scrollBox.initialContentEndPosition += headerShift
+                    }
+                    if let offset = scrollBox.header.offset(after: headerShift, metrics: metrics) {
+                        scrollPosition.scrollTo(y: offset)
+                    }
 
                     // Update initial position if content grows (WebView still loading) or first time
                     // We always take the maximum position seen (when scrolled to top, this is total content height)
@@ -267,6 +313,10 @@ struct ArticleReaderLegacyView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Menu {
+                    EditBookmarkButton(isOnline: appSettings.isNetworkConnected) {
+                        showingEditSheet = true
+                    }
+
                     Button {
                         showingLabelsSheet = true
                     } label: {
@@ -304,6 +354,9 @@ struct ArticleReaderLegacyView: View {
                     Image(systemName: "ellipsis.circle")
                 }
             }
+        }
+        .sheet(isPresented: $showingEditSheet) {
+            EditBookmarkView(bookmarkId: bookmarkId)
         }
         .sheet(isPresented: $showingLabelsSheet) {
             BookmarkLabelsView(bookmarkId: bookmarkId, initialLabels: viewModel.bookmarkDetail.labels)
@@ -445,6 +498,11 @@ struct ArticleReaderLegacyView: View {
                 }
             }
             metaInfoSection
+            ReaderTextsSection(
+                description: viewModel.readerDescription,
+                note: viewModel.bookmarkDetail.note,
+                theme: readerTheme
+            )
             if viewModel.canSummarize {
                 ArticleSummaryCardView(viewModel: viewModel.summaryViewModel, backgroundColor: summaryCardBackgroundColor, textColor: nativeTextColor)
             }
@@ -683,11 +741,14 @@ struct ArticleReaderLegacyView: View {
     @ViewBuilder
     func JumpButton(containerHeight: Double) -> some View {
         Button(action: {
-            let maxOffset = webViewHeight - containerHeight
-            let offset = maxOffset * (Double(viewModel.readProgress) / 100.0)
+            // Hidden first, because it takes its height out of the content.
+            showJumpToProgressButton = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                scrollPosition = ScrollPosition(y: offset)
-                showJumpToProgressButton = false
+                scrollPosition = ScrollPosition(y: ScrollTracker.offset(
+                    forReadProgress: viewModel.readProgress,
+                    contentEnd: scrollBox.initialContentEndPosition,
+                    containerHeight: containerHeight
+                ))
             }
         }) {
             Text("Jump to last read position (\(viewModel.readProgress)%)")

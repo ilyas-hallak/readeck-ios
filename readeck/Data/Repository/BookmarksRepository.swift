@@ -34,7 +34,8 @@ final class BookmarksRepository: PBookmarksRepository {
             thumbnailUrl: bookmarkDetailDto.resources.thumbnail?.src ?? "",
             imageUrl: bookmarkDetailDto.resources.image?.src ?? "",
             lang: bookmarkDetailDto.lang ?? "",
-            readProgress: bookmarkDetailDto.readProgress
+            readProgress: bookmarkDetailDto.readProgress,
+            note: bookmarkDetailDto.note ?? ""
         )
     }
 
@@ -77,6 +78,10 @@ final class BookmarksRepository: PBookmarksRepository {
         )
 
         try await api.updateBookmark(id: id, updateRequest: dto)
+    }
+
+    func updateBookmarkTexts(id: String, changes: [BookmarkTexts.Field: String]) async throws -> [BookmarkTexts.Field: String] {
+        try await api.updateBookmarkTexts(id: id, changes: BookmarkTextsDto(changes)).toDomain()
     }
 
     func searchBookmarks(search: String) async throws -> BookmarksPage {

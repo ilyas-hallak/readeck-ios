@@ -6,9 +6,11 @@ class TestUseCaseFactory: UseCaseFactory {
     // Configurable mocks — tests set these before creating ViewModels
     let mockGetBookmarks = ConfigurableGetBookmarksUseCase()
     let mockUpdateBookmark = ConfigurableUpdateBookmarkUseCase()
+    let mockEditBookmarkTexts = ConfigurableEditBookmarkTextsUseCase()
     let mockDeleteBookmark = ConfigurableDeleteBookmarkUseCase()
     let mockGetBookmark = ConfigurableGetBookmarkUseCase()
     let mockGetBookmarkArticle = ConfigurableGetBookmarkArticleUseCase()
+    let mockSearchBookmarks = ConfigurableSearchBookmarksUseCase()
     let mockLogin = ConfigurableLoginUseCase()
     let mockCheckReachability = ConfigurableCheckServerReachabilityUseCase()
     let mockCreateBookmark = ConfigurableCreateBookmarkUseCase()
@@ -39,6 +41,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeGetBookmarkUseCase() -> PGetBookmarkUseCase { mockGetBookmark }
     func makeGetBookmarkArticleUseCase() -> PGetBookmarkArticleUseCase { mockGetBookmarkArticle }
     func makeUpdateBookmarkUseCase() -> PUpdateBookmarkUseCase { mockUpdateBookmark }
+    func makeEditBookmarkTextsUseCase() -> PEditBookmarkTextsUseCase { mockEditBookmarkTexts }
     func makeDeleteBookmarkUseCase() -> PDeleteBookmarkUseCase { mockDeleteBookmark }
     func makeCreateBookmarkUseCase() -> PCreateBookmarkUseCase { mockCreateBookmark }
     func makeCheckServerReachabilityUseCase() -> PCheckServerReachabilityUseCase { mockCheckReachability }
@@ -59,7 +62,7 @@ class TestUseCaseFactory: UseCaseFactory {
 
     // Non-configurable — use existing mocks from MockUseCaseFactory pattern
     func makeLoadSettingsUseCase() -> PLoadSettingsUseCase { MockLoadSettingsUseCase() }
-    func makeSearchBookmarksUseCase() -> PSearchBookmarksUseCase { MockSearchBookmarksUseCase() }
+    func makeSearchBookmarksUseCase() -> PSearchBookmarksUseCase { mockSearchBookmarks }
     func makeSaveServerSettingsUseCase() -> PSaveServerSettingsUseCase { MockSaveServerSettingsUseCase() }
     func makeAddLabelsToBookmarkUseCase() -> PAddLabelsToBookmarkUseCase { MockAddLabelsToBookmarkUseCase() }
     func makeRemoveLabelsFromBookmarkUseCase() -> PRemoveLabelsFromBookmarkUseCase { MockRemoveLabelsFromBookmarkUseCase() }

@@ -1,0 +1,14 @@
+appId: de.ilyashallak.readeck
+---
+# Opens BOOKMARK_ID from the list on screen and waits for the article text.
+- scrollUntilVisible:
+    element:
+      id: "bookmarks.row.${BOOKMARK_ID}"
+    direction: DOWN
+- tapOn:
+    id: "bookmarks.row.${BOOKMARK_ID}"
+- assertVisible:
+    id: "reader.menuButton"
+- extendedWaitUntil:
+    visible: "Highlightable opening words.*"
+    timeout: 20000

@@ -15,6 +15,8 @@ protocol PBookmarksRepository: Sendable {
     func fetchBookmarkArticle(id: String) async throws -> String
     func createBookmark(createRequest: CreateBookmarkRequest) async throws -> String
     func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws
+    /// Returns the texts the server confirms, which may lack a field it does not support.
+    func updateBookmarkTexts(id: String, changes: [BookmarkTexts.Field: String]) async throws -> [BookmarkTexts.Field: String]
     func deleteBookmark(id: String) async throws
     func searchBookmarks(search: String) async throws -> BookmarksPage
     func createShareLink(id: String) async throws -> URL

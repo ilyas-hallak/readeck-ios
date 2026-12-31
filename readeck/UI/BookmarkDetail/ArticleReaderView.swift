@@ -12,6 +12,7 @@ struct ArticleReaderView: View {
     @State private var viewModel: BookmarkDetailViewModel
     @State private var webViewHeight: Double = 300
     @State private var showingLabelsSheet = false
+    @State private var showingEditSheet = false
     @State private var showingAnnotationsSheet = false
     @State private var highlightToRemove: String?
     @State private var progressModel = ReadingProgressModel()
@@ -70,6 +71,9 @@ struct ArticleReaderView: View {
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .toolbarColorScheme(readerTheme.colorScheme, for: .navigationBar)
             .navigationBarFaded(!isToolbarVisible)
+            .sheet(isPresented: $showingEditSheet) {
+                EditBookmarkView(bookmarkId: bookmarkId)
+            }
             .sheet(isPresented: $showingLabelsSheet) {
                 BookmarkLabelsView(bookmarkId: bookmarkId, initialLabels: viewModel.bookmarkDetail.labels)
             }
@@ -228,13 +232,16 @@ struct ArticleReaderView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             Color.clear.frame(width: geometry.size.width, height: (viewModel.bookmarkDetail.imageUrl.isEmpty || (viewModel.settings?.hideHeroImage ?? false)) ? 84 : headerHeight)
 
-                            titleSection
+                            VStack(alignment: .leading, spacing: 16) {
+                                titleSection
 
-                            Divider().padding(.horizontal)
+                                Divider().padding(.horizontal)
 
-                            if showJumpToProgressButton {
-                                jumpButton(containerHeight: visibleHeight)
+                                if showJumpToProgressButton {
+                                    jumpButton(containerHeight: visibleHeight)
+                                }
                             }
+                            .reportsReaderHeader()
 
                             // Article content (WebView)
                             articleContent
@@ -249,11 +256,12 @@ struct ArticleReaderView: View {
                             GeometryReader { endGeo in
                                 Color.clear.preference(
                                     key: ContentHeightPreferenceKey.self,
-                                    value: endGeo.frame(in: .named("scrollView")).maxY
+                                    value: ReaderScrollMetrics(endPosition: endGeo.frame(in: .named("scrollView")).maxY)
                                 )
                             }
                         )
                 }
+                .reportsReaderContent(topInset: topBarInset)
                 // Inside the content, so the helper finds the scroll view among its superviews
                 .disableScrollBounce()
             }
@@ -266,10 +274,18 @@ struct ArticleReaderView: View {
             .onScrollPhaseChange { _, phase in
                 scrollPause.scrollPhaseChanged(isIdle: phase == .idle)
             }
-            .onPreferenceChange(ContentHeightPreferenceKey.self) { endPosition in
+            .onPreferenceChange(ContentHeightPreferenceKey.self) { metrics in
                 // Runs on every rendered frame while scrolling, so nothing in here may
                 // write `@State` unconditionally — see ReadingProgressModel.
-                let result = scrollTrackerBox.tracker.update(endPosition: endPosition, containerHeight: visibleHeight)
+                let headerShift = scrollTrackerBox.header.shift(for: metrics)
+                scrollTrackerBox.tracker.headerHeightChanged(by: headerShift)
+                if let offset = scrollTrackerBox.header.offset(after: headerShift, metrics: metrics) {
+                    scrollPosition.scrollTo(y: offset)
+                }
+                if scrollTrackerBox.header.isAdjusting {
+                    scrollTrackerBox.tracker.ignoreLastMove()
+                }
+                let result = scrollTrackerBox.tracker.update(endPosition: metrics.endPosition, containerHeight: visibleHeight)
 
                 if let progress = result.readingProgress {
                     progressModel.value = progress
@@ -331,6 +347,10 @@ struct ArticleReaderView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .navigationBarTrailing) {
             Menu {
+                EditBookmarkButton(isOnline: appSettings.isNetworkConnected) {
+                    showingEditSheet = true
+                }
+
                 Button {
                     showingLabelsSheet = true
                 } label: {
@@ -423,6 +443,11 @@ struct ArticleReaderView: View {
                 }
             }
             metaInfoSection
+            ReaderTextsSection(
+                description: viewModel.readerDescription,
+                note: viewModel.bookmarkDetail.note,
+                theme: readerTheme
+            )
             if viewModel.canSummarize {
                 ArticleSummaryCardView(viewModel: viewModel.summaryViewModel, backgroundColor: summaryCardBackgroundColor, textColor: nativeTextColor)
             }
@@ -579,13 +604,9 @@ struct ArticleReaderView: View {
                         highlightToRemove = annotationId
                     },
                     onScrollToPosition: { position in
-                        // Calculate scroll position: add header height and webview offset
-                        let imageHeight: Double = viewModel.bookmarkDetail.imageUrl.isEmpty ? 84 : headerHeight
-                        let targetPosition = imageHeight + position
-
                         // Scroll to the annotation
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                            scrollPosition = ScrollPosition(y: targetPosition)
+                            scrollPosition = ScrollPosition(y: scrollTrackerBox.header.offset(forArticlePosition: position))
                         }
                     }
                 )
@@ -620,11 +641,14 @@ struct ArticleReaderView: View {
 
     private func jumpButton(containerHeight: Double) -> some View {
         Button(action: {
-            let maxOffset = webViewHeight - containerHeight
-            let offset = maxOffset * (Double(viewModel.readProgress) / 100.0)
+            // Hidden first, because it takes its height out of the content.
+            showJumpToProgressButton = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                scrollPosition = ScrollPosition(y: offset)
-                showJumpToProgressButton = false
+                scrollPosition = ScrollPosition(y: ScrollTracker.offset(
+                    forReadProgress: viewModel.readProgress,
+                    contentEnd: scrollTrackerBox.tracker.initialContentEndPosition,
+                    containerHeight: containerHeight
+                ))
             }
         }) {
             Text("Jump to last read position (\(viewModel.readProgress)%)")

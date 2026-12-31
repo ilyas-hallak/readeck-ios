@@ -7,6 +7,7 @@ struct BookmarksView: View {
 
     @State private var viewModel = BookmarksViewModel()
     @State private var showingAddBookmark = false
+    @State private var bookmarkIdToEdit: String?
     @State private var selectedBookmarkId: String?
     @State private var showingAddBookmarkFromShare = false
     @State private var shareURL = ""
@@ -115,6 +116,9 @@ struct BookmarksView: View {
         .actionErrorAlert($viewModel.actionErrorMessage)
         .sheet(item: $viewModel.showTagsBookmark) { bookmark in
             BookmarkLabelsView(bookmarkId: bookmark.id, initialLabels: bookmark.labels)
+        }
+        .sheet(item: $bookmarkIdToEdit) { bookmarkId in
+            EditBookmarkView(bookmarkId: bookmarkId)
         }
         .sheet(isPresented: $showingAddBookmark) {
             AddBookmarkView(prefilledURL: shareURL, prefilledTitle: shareTitle)
@@ -371,6 +375,9 @@ struct BookmarksView: View {
                 .buttonStyle(PlainButtonStyle())
                 .accessibilityIdentifier(AccessibilityID.Bookmarks.row(bookmark.id))
                 .contextMenu {
+                    EditBookmarkButton(isOnline: appSettings.isNetworkConnected) {
+                        bookmarkIdToEdit = bookmark.id
+                    }
                     if bookmark.readProgress > 0 {
                         Button(role: .destructive) {
                             Task {

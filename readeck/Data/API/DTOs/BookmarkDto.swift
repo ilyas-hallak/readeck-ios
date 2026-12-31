@@ -29,6 +29,8 @@ struct BookmarkDto: Codable {
     let textDirection: String
     let type: String
     let resources: BookmarkResourcesDto
+    /// The user's own note, missing below server version 0.23.
+    var note: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, url, href, description, authors, created, published, updated, site, labels, lang, loaded, state, type
@@ -42,7 +44,7 @@ struct BookmarkDto: Codable {
         case readProgress = "read_progress"
         case documentType = "document_type"
         case textDirection = "text_direction"
-        case resources
+        case resources, note
     }
 }
 

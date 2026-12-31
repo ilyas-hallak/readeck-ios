@@ -304,6 +304,35 @@
 "Archive this bookmark?" = "Dieses Lesezeichen archivieren?";
 "Unarchive this bookmark?" = "Dieses Lesezeichen aus dem Archiv entfernen?";
 
+/* Edit Bookmark */
+"Edit" = "Bearbeiten";
+"Only available online" = "Nur mit Internetverbindung möglich";
+"Title" = "Titel";
+"Description" = "Beschreibung";
+"Add a description" = "Beschreibung hinzufügen";
+"Note" = "Notiz";
+"Add a note" = "Notiz hinzufügen";
+"Save" = "Speichern";
+"Show More" = "Mehr anzeigen";
+"Show Less" = "Weniger anzeigen";
+"Discard your changes?" = "Änderungen verwerfen?";
+"Discard" = "Verwerfen";
+"Keep Editing" = "Weiter bearbeiten";
+"You're offline. Changes can only be saved while you're online." = "Du bist offline. Änderungen lassen sich nur mit Internetverbindung speichern.";
+"Could not load the bookmark" = "Lesezeichen konnte nicht geladen werden";
+"Check your connection and try again." = "Prüfe deine Verbindung und versuche es erneut.";
+"This bookmark was changed elsewhere" = "Dieses Lesezeichen wurde woanders geändert";
+"The title on the server is now:\n%@" = "Der Titel auf dem Server lautet jetzt:\n%@";
+"The description on the server is now:\n%@" = "Die Beschreibung auf dem Server lautet jetzt:\n%@";
+"The description was deleted on the server." = "Die Beschreibung wurde auf dem Server gelöscht.";
+"The note on the server is now:\n%@" = "Die Notiz auf dem Server lautet jetzt:\n%@";
+"The note was deleted on the server." = "Die Notiz wurde auf dem Server gelöscht.";
+"Save My Version" = "Meine Version speichern";
+"Use Server Version" = "Serverversion übernehmen";
+"The server did not save all changes." = "Der Server hat nicht alle Änderungen gespeichert.";
+"The server could not find this bookmark. It may have been deleted." = "Der Server hat dieses Lesezeichen nicht gefunden. Vielleicht wurde es gelöscht.";
+"Could not save the change. Check your connection and try again." = "Änderung konnte nicht gespeichert werden. Prüfe deine Verbindung und versuche es erneut.";
+
 /* Unread Badge */
 "Show Unread Count on App Icon" = "Ungelesen-Anzahl auf App-Icon anzeigen";
 "Shows the number of unread articles as a badge on the app icon. Updates when you open the app or archive an article." = "Zeigt die Anzahl ungelesener Artikel als Badge auf dem App-Icon. Wird aktualisiert, wenn du die App öffnest oder einen Artikel archivierst.";
