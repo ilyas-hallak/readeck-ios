@@ -27,6 +27,16 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertEqual(result.readingProgress ?? -1, 0.5, accuracy: 0.01)
     }
 
+    func testFoldingTheHeaderIsNoProgress() {
+        var tracker = ScrollTracker()
+        _ = tracker.update(endPosition: 8000, containerHeight: 700)
+
+        tracker.contentWillShrink()
+        let result = tracker.update(endPosition: 2000, containerHeight: 700)
+
+        XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.01)
+    }
+
     func testProgressAt100Percent() {
         var tracker = ScrollTracker()
 

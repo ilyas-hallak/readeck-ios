@@ -35,6 +35,9 @@ final class StubSyncServer: PBookmarksRepository, @unchecked Sendable {
     var onFetchBookmark: ((String) async throws -> BookmarkDetail)?
     var onFetchBookmarks: (() throws -> Void)?
     var onUpdate: ((String, BookmarkUpdateRequest) async throws -> Void)?
+    /// Confirms every field unless a test says otherwise.
+    var onUpdateTexts: (([BookmarkTexts.Field: String]) throws -> [BookmarkTexts.Field: String])?
+    private(set) var textChanges: [[BookmarkTexts.Field: String]] = []
     private(set) var updateCalls: [(id: String, request: BookmarkUpdateRequest)] = []
 
     // swiftlint:disable:next discouraged_optional_collection
@@ -50,6 +53,11 @@ final class StubSyncServer: PBookmarksRepository, @unchecked Sendable {
     func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws {
         updateCalls.append((id, updateRequest))
         try await onUpdate?(id, updateRequest)
+    }
+
+    func updateBookmarkTexts(id: String, changes: [BookmarkTexts.Field: String]) async throws -> [BookmarkTexts.Field: String] {
+        textChanges.append(changes)
+        return try onUpdateTexts?(changes) ?? changes
     }
 
     func fetchBookmarkArticle(id: String) async throws -> String { fatalError("unused") }

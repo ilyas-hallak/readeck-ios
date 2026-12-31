@@ -120,6 +120,11 @@ struct SearchBookmarksView: View {
             }
             loadCardLayoutStyle()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .bookmarkTextsChanged)) { notification in
+            if let change = notification.object as? BookmarkTextsChange {
+                viewModel.apply(change)
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .cardLayoutChanged)) { notification in
             if let layout = notification.object as? CardLayoutStyle {
                 cardLayoutStyle = layout

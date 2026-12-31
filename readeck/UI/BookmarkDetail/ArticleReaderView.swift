@@ -12,6 +12,7 @@ struct ArticleReaderView: View {
     @State private var viewModel: BookmarkDetailViewModel
     @State private var webViewHeight: Double = 300
     @State private var showingLabelsSheet = false
+    @State private var showingEditSheet = false
     @State private var showingAnnotationsSheet = false
     @State private var highlightToRemove: String?
     @State private var progressModel = ReadingProgressModel()
@@ -70,6 +71,9 @@ struct ArticleReaderView: View {
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             .toolbarColorScheme(readerTheme.colorScheme, for: .navigationBar)
             .navigationBarFaded(!isToolbarVisible)
+            .sheet(isPresented: $showingEditSheet) {
+                EditBookmarkView(bookmarkId: bookmarkId)
+            }
             .sheet(isPresented: $showingLabelsSheet) {
                 BookmarkLabelsView(bookmarkId: bookmarkId, initialLabels: viewModel.bookmarkDetail.labels)
             }
@@ -331,6 +335,10 @@ struct ArticleReaderView: View {
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .navigationBarTrailing) {
             Menu {
+                EditBookmarkButton(isOnline: appSettings.isNetworkConnected) {
+                    showingEditSheet = true
+                }
+
                 Button {
                     showingLabelsSheet = true
                 } label: {
@@ -423,6 +431,13 @@ struct ArticleReaderView: View {
                 }
             }
             metaInfoSection
+            ReaderTextsSection(
+                description: viewModel.readerDescription,
+                note: viewModel.bookmarkDetail.note,
+                theme: readerTheme
+            ) {
+                scrollTrackerBox.tracker.contentWillShrink()
+            }
             if viewModel.canSummarize {
                 ArticleSummaryCardView(viewModel: viewModel.summaryViewModel, backgroundColor: summaryCardBackgroundColor, textColor: nativeTextColor)
             }

@@ -11,10 +11,10 @@ struct BookmarksPage {
 
 struct Bookmark {
     let id: String
-    let title: String
+    var title: String
     let url: String
     let href: String
-    let description: String
+    var description: String
     let authors: [String]
     let created: String
     let published: String?

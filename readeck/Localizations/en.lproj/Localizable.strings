@@ -296,6 +296,36 @@
 "Archive this bookmark?" = "Archive this bookmark?";
 "Unarchive this bookmark?" = "Unarchive this bookmark?";
 
+/* Edit Bookmark */
+"Edit" = "Edit";
+"Edit Bookmark" = "Edit Bookmark";
+"Only available online" = "Only available online";
+"Title" = "Title";
+"Description" = "Description";
+"Add a description" = "Add a description";
+"Note" = "Note";
+"Add a note" = "Add a note";
+"Save" = "Save";
+"Show More" = "Show More";
+"Show Less" = "Show Less";
+"Discard your changes?" = "Discard your changes?";
+"Discard" = "Discard";
+"Keep Editing" = "Keep Editing";
+"You're offline. Changes can only be saved while you're online." = "You're offline. Changes can only be saved while you're online.";
+"Could not load the bookmark" = "Could not load the bookmark";
+"Check your connection and try again." = "Check your connection and try again.";
+"This bookmark was changed elsewhere" = "This bookmark was changed elsewhere";
+"The title on the server is now:\n%@" = "The title on the server is now:\n%@";
+"The description on the server is now:\n%@" = "The description on the server is now:\n%@";
+"The description was deleted on the server." = "The description was deleted on the server.";
+"The note on the server is now:\n%@" = "The note on the server is now:\n%@";
+"The note was deleted on the server." = "The note was deleted on the server.";
+"Save My Version" = "Save My Version";
+"Use Server Version" = "Use Server Version";
+"The server did not save all changes." = "The server did not save all changes.";
+"The server could not find this bookmark. It may have been deleted." = "The server could not find this bookmark. It may have been deleted.";
+"Could not save the change. Check your connection and try again." = "Could not save the change. Check your connection and try again.";
+
 /* Unread Badge */
 "Show Unread Count on App Icon" = "Show Unread Count on App Icon";
 "Shows the number of unread articles as a badge on the app icon. Updates when you open the app or archive an article." = "Shows the number of unread articles as a badge on the app icon. Updates when you open the app or archive an article.";

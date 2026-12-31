@@ -34,6 +34,11 @@ final class SearchBookmarksViewModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: workItem)
     }
 
+    /// Shows edited texts in the loaded results.
+    func apply(_ change: BookmarkTextsChange) {
+        bookmarks = bookmarks?.applying(change)
+    }
+
     func search() async {
         guard !searchQuery.isEmpty else {
             bookmarks = nil

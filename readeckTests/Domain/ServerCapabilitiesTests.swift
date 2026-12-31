@@ -113,6 +113,17 @@ struct ServerCapabilitiesTests {
         #expect(capabilities(version).supportsAnnotationNotes == expected)
     }
 
+    // MARK: - Bookmark Description (>= 0.22.0)
+
+    @Test("Editing the description boundary", arguments: [
+        ("0.21.6", false),
+        ("0.22.0", true),
+        ("0.23.6", true)
+    ])
+    func bookmarkDescriptionEdit_Boundary(version: String, expected: Bool) {
+        #expect(capabilities(version).supportsBookmarkDescriptionEdit == expected)
+    }
+
     // MARK: - Bookmark Notes (>= 0.23.0)
 
     @Test("Bookmark notes boundary", arguments: [

@@ -2,9 +2,9 @@ import Foundation
 
 struct BookmarkDetail {
     let id: String
-    let title: String
+    var title: String
     let url: String
-    let description: String
+    var description: String
     let siteName: String
     let authors: [String]
     let created: String
@@ -24,6 +24,8 @@ struct BookmarkDetail {
     let lang: String
     var content: String?
     var readProgress: Int?
+    /// The user's own note. Empty for cached bookmarks, the offline cache does not store it.
+    var note = ""
 }
 
 extension BookmarkDetail {

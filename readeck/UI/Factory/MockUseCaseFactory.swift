@@ -67,6 +67,10 @@ final class MockUseCaseFactory: UseCaseFactory {
         MockLoadSettingsUseCase()
     }
 
+    func makeEditBookmarkTextsUseCase() -> PEditBookmarkTextsUseCase {
+        MockEditBookmarkTextsUseCase()
+    }
+
     func makeUpdateBookmarkUseCase() -> any PUpdateBookmarkUseCase {
         MockUpdateBookmarkUseCase()
     }
@@ -227,6 +231,12 @@ final class MockGetBookmarksUseCase: PGetBookmarksUseCase {
             totalPages: 1,
             links: nil
         )
+    }
+}
+
+final class MockEditBookmarkTextsUseCase: PEditBookmarkTextsUseCase {
+    func execute(bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts) async throws -> BookmarkTexts {
+        edited
     }
 }
 

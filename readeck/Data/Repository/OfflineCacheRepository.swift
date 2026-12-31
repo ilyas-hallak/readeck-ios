@@ -131,6 +131,23 @@ final class OfflineCacheRepository: POfflineCacheRepository {
         }
     }
 
+    func updateCachedTexts(_ texts: BookmarkTexts, bookmarkId: String) async {
+        let context = coreDataManager.context
+        await context.perform { [logger] in
+            let fetchRequest: NSFetchRequest<BookmarkEntity> = BookmarkEntity.fetchRequest()
+            fetchRequest.predicate = NSPredicate(format: "id == %@", bookmarkId)
+            fetchRequest.fetchLimit = 1
+            do {
+                guard let entity = try context.fetch(fetchRequest).first else { return }
+                entity.title = texts.title
+                entity.desc = texts.description
+                try context.save()
+            } catch {
+                logger.error("Failed to update cached texts: \(error.localizedDescription)")
+            }
+        }
+    }
+
     // MARK: - Cache Statistics
 
     func getCachedArticlesCount() -> Int {

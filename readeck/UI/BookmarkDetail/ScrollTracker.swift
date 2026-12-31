@@ -94,6 +94,11 @@ struct ScrollTracker {
         return Result(readingProgress: progress, shouldUpdateProgress: shouldUpdate, isToolbarVisible: toolbarChange)
     }
 
+    /// Measures the content height anew. Otherwise a text folded in the header would count as scrolled.
+    mutating func contentWillShrink() {
+        initialContentEndPosition = 0
+    }
+
     // MARK: - Private
 
     private mutating func updateToolbar(endPosition: CGFloat, scrolled: CGFloat, containerHeight: CGFloat) -> Bool? {

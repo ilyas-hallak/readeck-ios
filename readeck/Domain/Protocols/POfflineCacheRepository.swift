@@ -14,6 +14,8 @@ protocol POfflineCacheRepository: Sendable {
     func getCachedArticle(id: String) -> String?
     func getCachedBookmarkDetail(id: String) -> BookmarkDetail?
     func getCachedBookmarks() async throws -> [Bookmark]
+    /// Changes title and description of a cached bookmark. The note is not cached.
+    func updateCachedTexts(_ texts: BookmarkTexts, bookmarkId: String) async
 
     // Cache statistics
     func getCachedArticlesCount() -> Int

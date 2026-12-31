@@ -112,6 +112,17 @@ final class BookmarksViewModel {
             }
             .store(in: &cancellables)
 
+        // Edited texts go onto the loaded rows, a reload would lose the scroll position.
+        NotificationCenter.default
+            .publisher(for: .bookmarkTextsChanged)
+            .compactMap { $0.object as? BookmarkTextsChange }
+            .sink { [weak self] change in
+                Task { @MainActor in
+                    self?.bookmarks = self?.bookmarks?.applying(change)
+                }
+            }
+            .store(in: &cancellables)
+
         // Listen for
         NotificationCenter.default
             .publisher(for: .addBookmarkFromShare)

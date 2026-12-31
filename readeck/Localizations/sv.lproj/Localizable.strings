@@ -296,6 +296,36 @@
 "Archive this bookmark?" = "Arkivera detta bokmärke?";
 "Unarchive this bookmark?" = "Avarkivera detta bokmärke?";
 
+/* Edit Bookmark */
+"Edit" = "Redigera";
+"Edit Bookmark" = "Redigera bokmärke";
+"Only available online" = "Endast tillgängligt online";
+"Title" = "Titel";
+"Description" = "Beskrivning";
+"Add a description" = "Lägg till en beskrivning";
+"Note" = "Anteckning";
+"Add a note" = "Lägg till en anteckning";
+"Save" = "Spara";
+"Show More" = "Visa mer";
+"Show Less" = "Visa mindre";
+"Discard your changes?" = "Kasta ändringarna?";
+"Discard" = "Kasta";
+"Keep Editing" = "Fortsätt redigera";
+"You're offline. Changes can only be saved while you're online." = "Du är offline. Ändringar kan bara sparas när du är online.";
+"Could not load the bookmark" = "Kunde inte läsa in bokmärket";
+"Check your connection and try again." = "Kontrollera anslutningen och försök igen.";
+"This bookmark was changed elsewhere" = "Bokmärket har ändrats någon annanstans";
+"The title on the server is now:\n%@" = "Titeln på servern är nu:\n%@";
+"The description on the server is now:\n%@" = "Beskrivningen på servern är nu:\n%@";
+"The description was deleted on the server." = "Beskrivningen har tagits bort på servern.";
+"The note on the server is now:\n%@" = "Anteckningen på servern är nu:\n%@";
+"The note was deleted on the server." = "Anteckningen har tagits bort på servern.";
+"Save My Version" = "Spara min version";
+"Use Server Version" = "Använd serverns version";
+"The server did not save all changes." = "Servern sparade inte alla ändringar.";
+"The server could not find this bookmark. It may have been deleted." = "Servern kunde inte hitta bokmärket. Det kan ha tagits bort.";
+"Could not save the change. Check your connection and try again." = "Kunde inte spara ändringen. Kontrollera anslutningen och försök igen.";
+
 /* Unread Badge */
 "Show Unread Count on App Icon" = "Visa antal olästa på appikonen";
 "Shows the number of unread articles as a badge on the app icon. Updates when you open the app or archive an article." = "Visar antalet olästa artiklar som en symbol på appikonen. Uppdateras när du öppnar appen eller arkiverar en artikel.";

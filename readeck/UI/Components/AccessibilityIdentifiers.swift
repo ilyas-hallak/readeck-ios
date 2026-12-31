@@ -22,6 +22,15 @@ enum AccessibilityID {
         static let keyboardDoneButton = "addBookmark.keyboardDoneButton"
     }
 
+    enum EditBookmark {
+        static let menuItem = "editBookmark.menuItem"
+        static let titleField = "editBookmark.titleField"
+        static let descriptionField = "editBookmark.descriptionField"
+        static let noteField = "editBookmark.noteField"
+        static let saveButton = "editBookmark.saveButton"
+        static let closeButton = "editBookmark.closeButton"
+    }
+
     enum Reader {
         static let menuButton = "reader.menuButton"
         static let shareMenuItem = "reader.menu.share"

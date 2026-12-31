@@ -18,6 +18,7 @@ struct UpdateBookmarkUseCaseTests {
         func updateBookmark(id: String, updateRequest: BookmarkUpdateRequest) async throws {
             updateBookmarkCalls.append((id, updateRequest))
         }
+        func updateBookmarkTexts(id: String, changes: [BookmarkTexts.Field: String]) async throws -> [BookmarkTexts.Field: String] { fatalError("unused") }
         func deleteBookmark(id: String) async throws { fatalError("unused") }
         func searchBookmarks(search: String) async throws -> BookmarksPage { fatalError("unused") }
         func createShareLink(id: String) async throws -> URL { fatalError("unused") }

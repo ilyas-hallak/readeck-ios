@@ -9,6 +9,7 @@ protocol UseCaseFactory {
     func makeSaveSettingsUseCase() -> PSaveSettingsUseCase
     func makeLoadSettingsUseCase() -> PLoadSettingsUseCase
     func makeUpdateBookmarkUseCase() -> PUpdateBookmarkUseCase
+    func makeEditBookmarkTextsUseCase() -> PEditBookmarkTextsUseCase
     func makeDeleteBookmarkUseCase() -> PDeleteBookmarkUseCase
     func makeCreateBookmarkUseCase() -> PCreateBookmarkUseCase
     func makeLogoutUseCase() -> PLogoutUseCase
@@ -125,6 +126,10 @@ final class DefaultUseCaseFactory: UseCaseFactory {
 
     func makeUpdateBookmarkUseCase() -> PUpdateBookmarkUseCase {
         UpdateBookmarkUseCase(repository: bookmarksRepository, pendingChangesRepository: pendingBookmarkChangesRepository)
+    }
+
+    func makeEditBookmarkTextsUseCase() -> PEditBookmarkTextsUseCase {
+        EditBookmarkTextsUseCase(repository: bookmarksRepository, offlineCacheRepository: offlineCacheRepository)
     }
 
     func makeLogoutUseCase() -> PLogoutUseCase {

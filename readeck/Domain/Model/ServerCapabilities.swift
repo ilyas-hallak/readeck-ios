@@ -48,6 +48,9 @@ struct ServerCapabilities: Equatable, Sendable {
         static let syncAPI = SemanticVersion(major: 0, minor: 22)
         /// Annotations gained a `note` field in 0.22.0.
         static let annotationNotes = SemanticVersion(major: 0, minor: 22)
+        /// `PATCH` on bookmarks changes the description from 0.22.0 on. Earlier servers
+        /// answer with 200 and drop it.
+        static let bookmarkDescriptionEdit = SemanticVersion(major: 0, minor: 22)
         /// Bookmarks gained a user note in 0.23.0.
         static let bookmarkNotes = SemanticVersion(major: 0, minor: 23)
         /// The `has_notes` filter arrived together with bookmark notes in 0.23.0.
@@ -136,6 +139,11 @@ struct ServerCapabilities: Equatable, Sendable {
     /// Sending pre-rendered `html` with a bookmark create requires 0.22.0.
     var supportsHTMLBookmarkUpload: Bool {
         isAtLeast(Boundary.htmlBookmarkUpload)
+    }
+
+    /// The description of a bookmark can be changed from 0.22.0 on.
+    var supportsBookmarkDescriptionEdit: Bool {
+        isAtLeast(Boundary.bookmarkDescriptionEdit)
     }
 
     /// Bookmarks carry a user note from 0.23.0 on.

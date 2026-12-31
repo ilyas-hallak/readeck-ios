@@ -64,6 +64,10 @@ class TestMockAPI: PAPI {
         fatalError("Not implemented for tests")
     }
 
+    func updateBookmarkTexts(id: String, changes: BookmarkTextsDto) async throws -> BookmarkTextsDto {
+        fatalError("Not implemented for tests")
+    }
+
     func deleteBookmark(id: String) async throws {
         fatalError("Not implemented for tests")
     }

@@ -392,7 +392,7 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
         let request = NSFetchRequest<NSDictionary>(entityName: "BookmarkEntity")
         request.predicate = NSPredicate(format: "id IN %@", ids)
         request.resultType = .dictionaryResultType
-        request.propertiesToFetch = ["id", "isArchived", "isMarked", "readProgress", "labels"]
+        request.propertiesToFetch = ["id", "title", "desc", "isArchived", "isMarked", "readProgress", "labels"]
 
         let rows = (try? context.fetch(request)) ?? []
         let states = rows.compactMap { row in (row["id"] as? String).map { ($0, CachedState(row)) } }
@@ -401,12 +401,16 @@ final class PendingBookmarkChangesRepository: PPendingBookmarkChangesRepository 
 }
 
 private struct CachedState: Equatable {
+    let title: String
+    let description: String
     let isArchived: Bool
     let isMarked: Bool
     let readProgress: Int
     let labels: String
 
     init(_ bookmark: Bookmark) {
+        title = bookmark.title
+        description = bookmark.description
         isArchived = bookmark.isArchived
         isMarked = bookmark.isMarked
         readProgress = bookmark.readProgress
@@ -414,6 +418,8 @@ private struct CachedState: Equatable {
     }
 
     init(_ row: NSDictionary) {
+        title = row["title"] as? String ?? ""
+        description = row["desc"] as? String ?? ""
         isArchived = row["isArchived"] as? Bool ?? false
         isMarked = row["isMarked"] as? Bool ?? false
         readProgress = row["readProgress"] as? Int ?? 0
