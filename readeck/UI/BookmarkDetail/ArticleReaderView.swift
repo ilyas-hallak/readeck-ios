@@ -258,6 +258,7 @@ struct ArticleReaderView: View {
                             }
                         )
                 }
+                .reportsReaderContent(topInset: topBarInset)
                 // Inside the content, so the helper finds the scroll view among its superviews
                 .disableScrollBounce()
             }
@@ -275,11 +276,7 @@ struct ArticleReaderView: View {
                 // write `@State` unconditionally — see ReadingProgressModel.
                 let headerShift = scrollTrackerBox.header.shift(for: metrics)
                 scrollTrackerBox.tracker.headerHeightChanged(by: headerShift)
-                if let offset = scrollTrackerBox.header.offset(
-                    after: headerShift,
-                    metrics: metrics,
-                    contentEnd: scrollTrackerBox.tracker.initialContentEndPosition
-                ) {
+                if let offset = scrollTrackerBox.header.offset(after: headerShift, metrics: metrics) {
                     scrollPosition.scrollTo(y: offset)
                 }
                 if scrollTrackerBox.header.isAdjusting {
@@ -605,13 +602,9 @@ struct ArticleReaderView: View {
                         highlightToRemove = annotationId
                     },
                     onScrollToPosition: { position in
-                        // Calculate scroll position: add header height and webview offset
-                        let imageHeight: Double = viewModel.bookmarkDetail.imageUrl.isEmpty ? 84 : headerHeight
-                        let targetPosition = imageHeight + position
-
                         // Scroll to the annotation
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                            scrollPosition = ScrollPosition(y: targetPosition)
+                            scrollPosition = ScrollPosition(y: scrollTrackerBox.header.offset(forArticlePosition: position))
                         }
                     }
                 )
@@ -646,7 +639,7 @@ struct ArticleReaderView: View {
 
     private func jumpButton(containerHeight: Double) -> some View {
         Button(action: {
-            let maxOffset = webViewHeight - containerHeight
+            let maxOffset = max(scrollTrackerBox.tracker.initialContentEndPosition - containerHeight, 0)
             let offset = maxOffset * (Double(viewModel.readProgress) / 100.0)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 scrollPosition = ScrollPosition(y: offset)

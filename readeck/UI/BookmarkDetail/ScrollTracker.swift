@@ -162,6 +162,8 @@ struct ScrollTracker {
 struct ReaderScrollMetrics: Equatable {
     /// Where the content ends.
     var endPosition: Double = 0
+    /// How far the content is scrolled, 0 at the top. This is also what `ScrollPosition` takes.
+    var scrolled: Double = 0
     var headerHeight: Double = 0
     /// Where the header ends, negative once it is scrolled out of view.
     var headerEnd: Double = 0
@@ -171,30 +173,39 @@ struct ReaderScrollMetrics: Equatable {
 struct ReaderHeaderTracker {
     private var height: Double?
     private var pendingOffset: Double?
+    /// Where the header ends inside the content.
+    private(set) var end: Double = 0
     /// True while the content moves because of the header, not because the user scrolls.
     private(set) var isAdjusting = false
 
     /// How much the header grew since the last call.
     mutating func shift(for metrics: ReaderScrollMetrics) -> Double {
-        defer { height = metrics.headerHeight }
+        defer {
+            height = metrics.headerHeight
+            end = metrics.scrolled + metrics.headerEnd
+        }
         return height.map { metrics.headerHeight - $0 } ?? 0
     }
 
     /// Where to scroll so the text on screen stays in place, or nil if nothing above it changed.
-    /// `contentEnd` is the end of the content while scrolled to the top, 0 if not known yet.
-    mutating func offset(after shift: Double, metrics: ReaderScrollMetrics, contentEnd: Double) -> Double? {
+    mutating func offset(after shift: Double, metrics: ReaderScrollMetrics) -> Double? {
         let wasAdjusting = pendingOffset != nil
         defer { isAdjusting = wasAdjusting || pendingOffset != nil }
-        let scrolled = contentEnd - metrics.endPosition
-        guard shift != 0, contentEnd > 0, metrics.headerEnd - shift <= 0 else {
+        guard shift != 0, metrics.headerEnd - shift <= 0 else {
             // SwiftUI scrolls once per frame, so a second change in it needs one more try.
             defer { pendingOffset = nil }
-            guard shift == 0, let pendingOffset, abs(pendingOffset - scrolled) > 1 else { return nil }
+            guard shift == 0, let pendingOffset, abs(pendingOffset - metrics.scrolled) > 1 else { return nil }
             return pendingOffset
         }
         // A second change can come before the first one was scrolled.
-        let offset = (pendingOffset ?? scrolled) + shift
+        let offset = (pendingOffset ?? metrics.scrolled) + shift
         pendingOffset = offset
         return offset
+    }
+
+    /// Where to scroll to show a position inside the article, with some room above it
+    /// so that it does not end up under the navigation bar.
+    func offset(forArticlePosition position: Double) -> Double {
+        max(end + position - 160, 0)
     }
 }

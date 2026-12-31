@@ -60,31 +60,54 @@ final class ScrollTrackerTests: XCTestCase {
 
     func testTextStaysInPlaceBelowAChangedHeader() {
         var header = ReaderHeaderTracker()
-        // Scrolled by 1000, the header ended 400 above the screen and grew by 100, then by another 20
-        // before the first change was scrolled.
-        let first = ReaderScrollMetrics(endPosition: 4100, headerHeight: 300, headerEnd: -300)
-        XCTAssertEqual(header.offset(after: 100, metrics: first, contentEnd: 5100), 1100)
-        let second = ReaderScrollMetrics(endPosition: 4120, headerHeight: 320, headerEnd: -280)
-        XCTAssertEqual(header.offset(after: 20, metrics: second, contentEnd: 5120), 1120)
+        // Scrolled by 1000, the header grew by 100, then by another 20 before the first change was scrolled.
+        let first = ReaderScrollMetrics(scrolled: 1000, headerEnd: -300)
+        XCTAssertEqual(header.offset(after: 100, metrics: first), 1100)
+        let second = ReaderScrollMetrics(scrolled: 1000, headerEnd: -280)
+        XCTAssertEqual(header.offset(after: 20, metrics: second), 1120)
 
         // Only the first one was scrolled, so the rest follows once.
-        let scrolled = ReaderScrollMetrics(endPosition: 4020, headerHeight: 320, headerEnd: -380)
-        XCTAssertEqual(header.offset(after: 0, metrics: scrolled, contentEnd: 5120), 1120)
-        XCTAssertNil(header.offset(after: 0, metrics: scrolled, contentEnd: 5120))
+        let scrolled = ReaderScrollMetrics(scrolled: 1100, headerEnd: -380)
+        XCTAssertEqual(header.offset(after: 0, metrics: scrolled), 1120)
+        XCTAssertNil(header.offset(after: 0, metrics: scrolled))
+    }
+
+    func testContentLoadedAfterScrollingDoesNotMoveTheText() {
+        for (scrolled, loaded) in [(4000.0, 1500.0), (2000.0, 276.0)] {
+            var header = ReaderHeaderTracker()
+            // The content grows by `loaded` while scrolled, then the note grows by 100.
+            let steps = [(0.0, 0.0, 300.0), (scrolled, 0, 300), (scrolled, loaded, 300), (scrolled, loaded, 400)]
+            var offsets: [Double?] = []
+            for (scrolled, loaded, height) in steps {
+                let metrics = ReaderScrollMetrics(
+                    endPosition: 8000 + loaded + height - scrolled,
+                    scrolled: scrolled,
+                    headerHeight: height,
+                    headerEnd: 100 + height - scrolled
+                )
+                offsets.append(header.offset(after: header.shift(for: metrics), metrics: metrics))
+            }
+            XCTAssertEqual(offsets, [nil, nil, nil, scrolled + 100])
+        }
     }
 
     func testKeepingThePlaceLeavesTheToolbarAlone() {
         var header = ReaderHeaderTracker()
         var tracker = ScrollTracker()
         // Scrolled by 1000 and back up a little, then the header grows by 100 and the reader follows.
-        let steps: [(end: CGFloat, height: Double, headerEnd: Double)] = [
-            (8000, 300, 400), (7000, 300, -600), (7200, 300, -400), (7300, 400, -300), (7200, 400, -400)
+        let steps: [(end: CGFloat, height: Double, scrolled: Double)] = [
+            (8000, 300, 0), (7000, 300, 1000), (7200, 300, 800), (7300, 400, 800), (7200, 400, 900)
         ]
         for step in steps {
-            let metrics = ReaderScrollMetrics(endPosition: step.end, headerHeight: step.height, headerEnd: step.headerEnd)
+            let metrics = ReaderScrollMetrics(
+                endPosition: step.end,
+                scrolled: step.scrolled,
+                headerHeight: step.height,
+                headerEnd: 100 + step.height - step.scrolled
+            )
             let shift = header.shift(for: metrics)
             tracker.headerHeightChanged(by: shift)
-            _ = header.offset(after: shift, metrics: metrics, contentEnd: tracker.initialContentEndPosition)
+            _ = header.offset(after: shift, metrics: metrics)
             if header.isAdjusting { tracker.ignoreLastMove() }
             _ = tracker.update(endPosition: step.end, containerHeight: 700)
         }
@@ -93,8 +116,14 @@ final class ScrollTrackerTests: XCTestCase {
 
     func testVisibleHeaderDoesNotScroll() {
         var header = ReaderHeaderTracker()
-        let metrics = ReaderScrollMetrics(endPosition: 5000, headerHeight: 300, headerEnd: 350)
-        XCTAssertNil(header.offset(after: 100, metrics: metrics, contentEnd: 5000))
+        let metrics = ReaderScrollMetrics(headerHeight: 300, headerEnd: 350)
+        XCTAssertNil(header.offset(after: 100, metrics: metrics))
+    }
+
+    func testJumpIntoTheArticleCountsTheHeader() {
+        var header = ReaderHeaderTracker()
+        _ = header.shift(for: ReaderScrollMetrics(scrolled: 200, headerHeight: 900, headerEnd: 1000))
+        XCTAssertEqual(header.offset(forArticlePosition: 3000), 4040)
     }
 
     func testProgressAt100Percent() {

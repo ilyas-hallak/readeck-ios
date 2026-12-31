@@ -8,12 +8,26 @@ struct ContentHeightPreferenceKey: PreferenceKey {
         // The header and the end marker each report their own part.
         let next = nextValue()
         value.endPosition += next.endPosition
+        value.scrolled += next.scrolled
         value.headerHeight += next.headerHeight
         value.headerEnd += next.headerEnd
     }
 }
 
 extension View {
+    /// Reports this view as the reader's whole content, which starts `topInset` below the
+    /// scroll view's edge while scrolled to the top.
+    func reportsReaderContent(topInset: Double = 0) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ContentHeightPreferenceKey.self,
+                    value: ReaderScrollMetrics(scrolled: topInset - proxy.frame(in: .named("scrollView")).minY)
+                )
+            }
+        )
+    }
+
     /// Reports this view as the reader's header, see `ReaderScrollMetrics`.
     func reportsReaderHeader() -> some View {
         background(
@@ -165,13 +179,9 @@ struct ArticleReaderLegacyView: View {
                                         highlightToRemove = annotationId
                                     },
                                     onScrollToPosition: { position in
-                                        // Calculate scroll position: add header height and webview offset
-                                        let imageHeight: CGFloat = viewModel.hasVisibleHeroImage ? headerHeight : 84
-                                        let targetPosition = imageHeight + position
-
                                         // Scroll to the annotation
                                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                            scrollPosition = ScrollPosition(y: targetPosition)
+                                            scrollPosition = ScrollPosition(y: scrollBox.header.offset(forArticlePosition: position))
                                         }
                                     }
                                 )
@@ -224,6 +234,7 @@ struct ArticleReaderLegacyView: View {
                                 }
                             )
                     }
+                    .reportsReaderContent()
                 }
                 .coordinateSpace(name: "scrollView")
                 .clipped()
@@ -242,11 +253,7 @@ struct ArticleReaderLegacyView: View {
                     if scrollBox.initialContentEndPosition > 0 {
                         scrollBox.initialContentEndPosition += headerShift
                     }
-                    if let offset = scrollBox.header.offset(
-                        after: headerShift,
-                        metrics: metrics,
-                        contentEnd: scrollBox.initialContentEndPosition
-                    ) {
+                    if let offset = scrollBox.header.offset(after: headerShift, metrics: metrics) {
                         scrollPosition.scrollTo(y: offset)
                     }
 
@@ -732,7 +739,7 @@ struct ArticleReaderLegacyView: View {
     @ViewBuilder
     func JumpButton(containerHeight: Double) -> some View {
         Button(action: {
-            let maxOffset = webViewHeight - containerHeight
+            let maxOffset = max(scrollBox.initialContentEndPosition - containerHeight, 0)
             let offset = maxOffset * (Double(viewModel.readProgress) / 100.0)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 scrollPosition = ScrollPosition(y: offset)
