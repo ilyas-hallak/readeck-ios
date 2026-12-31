@@ -40,6 +40,8 @@ private struct CollapsibleText: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(shownText)
                 .lineLimit(isExpanded ? nil : 3)
+                // The legacy reader squeezes its header, which would cut lines off.
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(color)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background { truncationProbe }
