@@ -25,8 +25,23 @@ struct ScrollTracker {
     private(set) var accumulatedScrollDown: CGFloat = 0
     private(set) var lastSentProgress: Double = 0
     private(set) var toolbarVisible: Bool = true
+    private(set) var isContentMeasured = false
 
     // MARK: - Logic
+
+    /// Call once the article has its real height. Until then the content is as tall as a
+    /// placeholder, which easily fits on the screen and would count as fully read.
+    mutating func contentWasMeasured() {
+        isContentMeasured = true
+    }
+
+    /// Evaluates the last known position again, for when nothing on screen moves.
+    mutating func updateAtCurrentPosition() -> Result {
+        guard let previousEndPosition else {
+            return Result(readingProgress: nil, shouldUpdateProgress: false, isToolbarVisible: nil)
+        }
+        return update(endPosition: previousEndPosition, containerHeight: previousContainerHeight)
+    }
 
     mutating func update(endPosition: CGFloat, containerHeight: CGFloat) -> Result {
         // Detect container height change (toolbar show/hide) — skip first call
@@ -38,14 +53,13 @@ struct ScrollTracker {
         }
         previousContainerHeight = containerHeight
 
-        // Update initial position if content grows (WebView still loading)
-        if endPosition > initialContentEndPosition && endPosition > containerHeight * 1.2 {
-            initialContentEndPosition = endPosition
-        }
-
-        guard initialContentEndPosition > 0 else {
+        guard isContentMeasured, endPosition > 0 else {
+            previousEndPosition = endPosition
             return Result(readingProgress: nil, shouldUpdateProgress: false, isToolbarVisible: nil)
         }
+
+        // Update initial position if content grows (images still loading)
+        initialContentEndPosition = max(initialContentEndPosition, endPosition)
 
         let totalScrollableDistance = initialContentEndPosition - containerHeight
 

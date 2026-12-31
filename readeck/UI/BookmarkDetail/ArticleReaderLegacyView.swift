@@ -29,9 +29,6 @@ final class ReadingProgressModel {
 /// though nothing in the body reads the tracker.
 final class ScrollTrackerBox {
     var tracker = ScrollTracker()
-    /// Legacy reader bookkeeping (it predates `ScrollTracker` and keeps its own math).
-    var initialContentEndPosition: Double = 0
-    var lastSentProgress: Double = 0
 }
 
 /// Renders the reading progress bar in isolation so that the per-frame progress
@@ -118,11 +115,7 @@ struct ArticleReaderLegacyView: View {
                                 WebView(
                                     htmlContent: viewModel.articleContent,
                                     settings: settings,
-                                    onHeightChange: { height in
-                                        if webViewHeight != height {
-                                            webViewHeight = height
-                                        }
-                                    },
+                                    onHeightChange: articleHeightChanged,
                                     selectedAnnotationId: viewModel.selectedAnnotationId,
                                     onAnnotationCreated: { color, text, startOffset, endOffset, startSelector, endSelector in
                                         Task {
@@ -212,44 +205,7 @@ struct ArticleReaderLegacyView: View {
                     // value goes to `progressModel`, so a scroll no longer rebuilds the
                     // reader — which used to re-hash the whole article HTML in
                     // `WebView.updateUIView` each time.
-                    let containerHeight = geometry.size.height
-
-                    // Update initial position if content grows (WebView still loading) or first time
-                    // We always take the maximum position seen (when scrolled to top, this is total content height)
-                    if endPosition > scrollBox.initialContentEndPosition && endPosition > containerHeight * 1.2 {
-                        scrollBox.initialContentEndPosition = endPosition
-                        Logger.ui.debug("Content end position updated: \(Int(endPosition)) (container: \(Int(containerHeight)))")
-                    }
-
-                    // Calculate progress from how much the end marker has moved up
-                    guard scrollBox.initialContentEndPosition > 0 else { return }
-
-                    let totalScrollableDistance = scrollBox.initialContentEndPosition - containerHeight
-
-                    guard totalScrollableDistance > 0 else { return }
-
-                    // How far has the marker moved from its initial position?
-                    let scrolled = scrollBox.initialContentEndPosition - endPosition
-                    let rawProgress = scrolled / totalScrollableDistance
-                    var progress = min(max(rawProgress, 0), 1)
-
-                    // Lock progress at 100% once reached (don't go back to 99% due to pixel variations)
-                    if scrollBox.lastSentProgress >= 0.995 {
-                        progress = max(progress, 1.0)
-                    }
-
-                    progressModel.value = progress
-
-                    // Check if we should update: threshold OR reaching 100% for first time
-                    let threshold: Double = 0.03
-                    let reachedEnd = progress >= 1.0 && scrollBox.lastSentProgress < 1.0
-                    let shouldUpdate = abs(progress - scrollBox.lastSentProgress) >= threshold || reachedEnd
-
-                    if shouldUpdate {
-                        Logger.ui.debug("Updating progress: \(Int(scrollBox.lastSentProgress * 100))% → \(Int(progress * 100))%\(reachedEnd ? " [END]" : "")")
-                        scrollBox.lastSentProgress = progress
-                        viewModel.debouncedUpdateReadProgress(id: bookmarkId, progress: progress, anchor: nil)
-                    }
+                    apply(scrollBox.tracker.update(endPosition: endPosition, containerHeight: geometry.size.height))
                 }
             }
         }
@@ -380,6 +336,27 @@ struct ArticleReaderLegacyView: View {
         }
         .task {
             await viewModel.loadReader(id: bookmarkId)
+        }
+    }
+
+    // MARK: - Reading Progress
+
+    private func apply(_ result: ScrollTracker.Result) {
+        guard let progress = result.readingProgress else { return }
+        progressModel.value = progress
+
+        if result.shouldUpdateProgress {
+            viewModel.debouncedUpdateReadProgress(id: bookmarkId, progress: progress, anchor: nil)
+        }
+    }
+
+    private func articleHeightChanged(to height: Double) {
+        scrollBox.tracker.contentWasMeasured()
+        if webViewHeight != height {
+            webViewHeight = height
+        } else {
+            // As tall as before, so no layout change reports the position.
+            apply(scrollBox.tracker.updateAtCurrentPosition())
         }
     }
 

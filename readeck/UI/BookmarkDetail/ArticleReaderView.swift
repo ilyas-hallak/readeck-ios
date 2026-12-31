@@ -269,27 +269,39 @@ struct ArticleReaderView: View {
             .onPreferenceChange(ContentHeightPreferenceKey.self) { endPosition in
                 // Runs on every rendered frame while scrolling, so nothing in here may
                 // write `@State` unconditionally — see ReadingProgressModel.
-                let result = scrollTrackerBox.tracker.update(endPosition: endPosition, containerHeight: visibleHeight)
-
-                if let progress = result.readingProgress {
-                    progressModel.value = progress
-
-                    let shouldShowActions = progress >= 0.9
-                    if showFloatingActions != shouldShowActions {
-                        showFloatingActions = shouldShowActions
-                    }
-
-                    if result.shouldUpdateProgress {
-                        viewModel.debouncedUpdateReadProgress(id: bookmarkId, progress: progress, anchor: nil)
-                    }
-                }
-
-                if let visible = result.isToolbarVisible {
-                    isToolbarVisible = visible
-                }
+                apply(scrollTrackerBox.tracker.update(endPosition: endPosition, containerHeight: visibleHeight))
             }
         }
         .ignoresSafeArea(edges: .top)
+    }
+
+    private func apply(_ result: ScrollTracker.Result) {
+        if let progress = result.readingProgress {
+            progressModel.value = progress
+
+            let shouldShowActions = progress >= 0.9
+            if showFloatingActions != shouldShowActions {
+                showFloatingActions = shouldShowActions
+            }
+
+            if result.shouldUpdateProgress {
+                viewModel.debouncedUpdateReadProgress(id: bookmarkId, progress: progress, anchor: nil)
+            }
+        }
+
+        if let visible = result.isToolbarVisible {
+            isToolbarVisible = visible
+        }
+    }
+
+    private func articleHeightChanged(to height: Double) {
+        scrollTrackerBox.tracker.contentWasMeasured()
+        if webViewHeight != height {
+            webViewHeight = height
+        } else {
+            // As tall as before, so no layout change reports the position.
+            apply(scrollTrackerBox.tracker.updateAtCurrentPosition())
+        }
     }
 
     // The scroll view ignores the top safe area, so the system scroll edge effect never
@@ -555,11 +567,7 @@ struct ArticleReaderView: View {
                 NativeWebView(
                     htmlContent: viewModel.articleContent,
                     settings: settings,
-                    onHeightChange: { height in
-                        if webViewHeight != height {
-                            webViewHeight = height
-                        }
-                    },
+                    onHeightChange: articleHeightChanged,
                     selectedAnnotationId: viewModel.selectedAnnotationId,
                     onAnnotationCreated: { color, text, startOffset, endOffset, startSelector, endSelector in
                         Task {
