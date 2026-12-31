@@ -8,9 +8,14 @@ enum LinkExtractor {
     private static let linkPattern = #"https?://(?:(?:(?![,;|、]+https?://|\]\()[^\s<>"`])*?[?&][^\s<>"`=&,;|]*="#
         + #"https?://(?:(?![;|、]+https?://|\]\()[^\s<>"`])+|(?:(?![,;|、]+https?://|\]\()[^\s<>"`])+)"#
     private static let linkRegex = try? NSRegularExpression(pattern: linkPattern, options: .caseInsensitive)
-    /// One word with a scheme, a domain or an IP address.
-    private static let addressPattern = #"^(?:\S*://\S*|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:\p{L}{2,}|xn--[a-z0-9-]+)(?::\d+)?(?:[/?#]\S*)?[,;]*"#
-        + #"|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?(?:[/?#]\S*)?[,;]*)$"#
+    /// One word with a scheme, a misspelled `https`, a domain, `localhost` with a port or an IP address.
+    private static let addressPattern = "^(?:" + [
+        #"\S*://\S*"#,
+        #"h[tps]{2,5}[:;/]+\S+\.\S+"#,
+        #"(?:[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:\p{L}{2,}|xn--[a-z0-9-]+)(?::\d+)?|localhost:\d+|\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?)(?:[/?#]\S*)?[,;]*"#
+    ].joined(separator: "|") + ")$"
+    private static let listMarkerPattern = #"^(?:[-–*+•]|\d+[.)])\s+"#
+    private static let enclosingCharacters = CharacterSet(charactersIn: "()[]{}<>\"'`")
     private static let listSeparators = CharacterSet(charactersIn: ",;|、")
     private static let sentencePunctuation: Set<Character> = [
         ".", ",", ";", ":", "!", "?", "'", "|", "*", "”", "“", "’", "‘", "»", "…", "、"
@@ -32,10 +37,14 @@ enum LinkExtractor {
         text
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { line in
-                line.range(of: addressPattern, options: [.regularExpression, .caseInsensitive]) != nil
-                    && links(inLine: line).isEmpty
-            }
+            .filter { looksLikeAddress($0) && links(inLine: $0).isEmpty }
+    }
+
+    private static func looksLikeAddress(_ line: String) -> Bool {
+        line
+            .replacingOccurrences(of: listMarkerPattern, with: "", options: .regularExpression)
+            .trimmingCharacters(in: enclosingCharacters)
+            .range(of: addressPattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// Text that starts with its only link is taken as it is, spaces and punctuation included.

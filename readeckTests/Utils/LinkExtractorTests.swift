@@ -68,14 +68,16 @@ struct LinkExtractorTests {
     }
 
     @Test("Finds lines that look like an address without a link", arguments: [
-        "example.com/2", "www.example.com", "example.com:8080/x?y=1", "192.168.1.2:8080/x", "htps://a.com/2", "münchen.de"
+        "example.com/2", "www.example.com", "example.com:8080/x?y=1", "192.168.1.2:8080/x", "htps://a.com/2", "münchen.de",
+        "- example.com/2", "* example.com/2", "• example.com/2", "1. example.com/2", "2) example.com/2", "(example.com/2)", "- <example.com/2>",
+        "https//a.com/x", "https:/a.com/x", "http:a.com/x", "localhost:8080/x"
     ])
     func unrecognizedLines(line: String) {
         #expect(LinkExtractor.unrecognizedLines(in: "https://a.com/1\n \(line)\nhttps://b.com/3") == [line])
     }
 
     @Test("Ignores lines that are plain text", arguments: [
-        "", "Links", "See example.com for more", "3.14", "12.30", "me@example.com", "End.", "- https://c.com/4"
+        "", "Links", "See example.com for more", "3.14", "12.30", "me@example.com", "End.", "- Milk", "1. Milk", "(end)", "and/or", "http/2", "localhost", "- https://c.com/4"
     ])
     func plainLines(line: String) {
         #expect(LinkExtractor.unrecognizedLines(in: "https://a.com/1\n\(line)").isEmpty)
