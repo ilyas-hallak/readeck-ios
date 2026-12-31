@@ -163,6 +163,8 @@
 "This is how your bookmark descriptions and article text will appear in the app. The quick brown fox jumps over the lazy dog." = "This is how your bookmark descriptions and article text will appear in the app. The quick brown fox jumps over the lazy dog.";
 "Try Again" = "Try Again";
 "Unable to load bookmarks" = "Unable to load bookmarks";
+"Can't reach your server" = "Can't reach your server";
+"Check your connection and whether your server is running." = "Check your connection and whether your server is running.";
 "Unarchive" = "Unarchive";
 "Unarchive Bookmark" = "Unarchive Bookmark";
 "URL in clipboard:" = "URL in clipboard:";

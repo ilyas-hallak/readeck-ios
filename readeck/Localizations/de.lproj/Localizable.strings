@@ -167,6 +167,8 @@
 "This is how your bookmark descriptions and article text will appear in the app. The quick brown fox jumps over the lazy dog." = "So werden Lesezeichen-Beschreibungen und Artikeltexte in der App angezeigt. Franz jagt im komplett verwahrlosten Taxi quer durch Bayern.";
 "Try Again" = "Erneut versuchen";
 "Unable to load bookmarks" = "Lesezeichen können nicht geladen werden";
+"Can't reach your server" = "Dein Server ist nicht erreichbar";
+"Check your connection and whether your server is running." = "Prüfe deine Verbindung und ob dein Server läuft.";
 "Unarchive" = "Aus Archiv entfernen";
 "Unarchive Bookmark" = "Lesezeichen aus Archiv entfernen";
 "URL in clipboard:" = "URL in Zwischenablage:";

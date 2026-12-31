@@ -22,6 +22,7 @@ tags:
 - extendedWaitUntil:
     visible: "Try Again"
     timeout: 45000
+- assertVisible: "Can't reach your server"
 - takeScreenshot: unreachable_server
 - tapOn: "Try Again"
 - extendedWaitUntil:
