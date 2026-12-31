@@ -15,6 +15,10 @@ final class MockUseCaseFactory: UseCaseFactory {
         MockGetCachedBookmarksUseCase()
     }
 
+    func makeUpdateCachedHighlightsUseCase() -> any PUpdateCachedHighlightsUseCase {
+        MockUpdateCachedHighlightsUseCase()
+    }
+
     func makeGetCachedArticleUseCase() -> any PGetCachedArticleUseCase {
         MockGetCachedArticleUseCase()
     }
@@ -521,6 +525,10 @@ final class MockGetCachedBookmarksUseCase: PGetCachedBookmarksUseCase {
     func execute() async throws -> [Bookmark] {
         [Bookmark.mock]
     }
+}
+
+final class MockUpdateCachedHighlightsUseCase: PUpdateCachedHighlightsUseCase {
+    func execute(bookmarkId: String, styles: [HighlightStyle]) async {}
 }
 
 final class MockGetCachedArticleUseCase: PGetCachedArticleUseCase {

@@ -15,6 +15,7 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockSettingsRepository = MockSettingsRepository()
     let mockSummarizeArticle = ConfigurableSummarizeArticleUseCase()
     let mockGetCachedArticle = ConfigurableGetCachedArticleUseCase()
+    let mockUpdateCachedHighlights = RecordingUpdateCachedHighlightsUseCase()
     let mockGetCachedBookmarks = ConfigurableGetCachedBookmarksUseCase()
     let mockGetCachedBookmarkDetail = ConfigurableGetCachedBookmarkDetailUseCase()
     let mockGetAnnotations = ConfigurableGetBookmarkAnnotationsUseCase()
@@ -46,6 +47,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeGetServerInfoUseCase() -> PGetServerInfoUseCase { mockGetServerInfo }
     func makeDetectLoginMethodUseCase() -> PDetectLoginMethodUseCase { mockDetectLoginMethod }
     func makeGetCachedArticleUseCase() -> PGetCachedArticleUseCase { mockGetCachedArticle }
+    func makeUpdateCachedHighlightsUseCase() -> PUpdateCachedHighlightsUseCase { mockUpdateCachedHighlights }
     func makeGetCachedBookmarksUseCase() -> PGetCachedBookmarksUseCase { mockGetCachedBookmarks }
     func makeGetCachedBookmarkDetailUseCase() -> PGetCachedBookmarkDetailUseCase { mockGetCachedBookmarkDetail }
     func makeGetBookmarkAnnotationsUseCase() -> PGetBookmarkAnnotationsUseCase { mockGetAnnotations }

@@ -32,6 +32,13 @@ private struct HighlightEditorSheet: ViewModifier {
 }
 
 extension View {
+    func highlightRemovalAlert(isPresented: Binding<Bool>, onRemove: @escaping () -> Void) -> some View {
+        alert("Remove this highlight and its note?".localized, isPresented: isPresented) {
+            Button("Cancel".localized, role: .cancel) {}
+            Button("Remove".localized, role: .destructive, action: onRemove)
+        }
+    }
+
     func highlightEditorSheet(
         annotation: Binding<Annotation?>,
         bookmarkId: String,

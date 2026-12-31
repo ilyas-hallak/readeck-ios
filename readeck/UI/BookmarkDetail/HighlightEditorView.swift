@@ -42,17 +42,14 @@ struct HighlightEditorView: View {
             Button("Keep Editing".localized, role: .cancel) {}
             Button("Discard".localized, role: .destructive) { close() }
         }
-        .alert("Remove this highlight and its note?".localized, isPresented: $isConfirmingRemoval) {
-            Button("Cancel".localized, role: .cancel) {}
-            Button("Remove".localized, role: .destructive) { remove() }
-        }
+        .highlightRemovalAlert(isPresented: $isConfirmingRemoval, onRemove: remove)
         .alert(
             "This highlight was changed elsewhere".localized,
             isPresented: isShowingConflict,
             presenting: viewModel.conflict
         ) { conflict in
             Button("Save My Version".localized) { keepOwnVersion(of: conflict) }
-            Button("Use Server Version".localized) { viewModel.useServerVersion(of: conflict) }
+            Button("Use Server Version".localized) { useServerVersion(of: conflict) }
             Button("Cancel".localized, role: .cancel) {}
         } message: { conflict in
             Text(message(for: conflict))
@@ -61,7 +58,7 @@ struct HighlightEditorView: View {
 
     /// High enough for the note and the remove button. An iPad form sheet needs its full height for that.
     private var detents: Set<PresentationDetent> {
-        UIDevice.isPad ? [.large] : [.fraction(0.6), .large]
+        UIDevice.isPad ? [.large] : [.height(500), .large]
     }
 
     private var form: some View {
@@ -89,10 +86,12 @@ struct HighlightEditorView: View {
 
             Section {
                 Button("Remove Highlight".localized, role: .destructive) {
-                    if viewModel.hasNote {
-                        isConfirmingRemoval = true
-                    } else {
-                        remove()
+                    Task {
+                        if await viewModel.removalLosesNote() {
+                            isConfirmingRemoval = true
+                        } else {
+                            remove()
+                        }
                     }
                 }
                 .disabled(!appSettings.isNetworkConnected || viewModel.isSaving)
@@ -174,6 +173,10 @@ struct HighlightEditorView: View {
             let isSaved = await viewModel.keepOwnVersion(of: conflict)
             if isSaved, case .note = conflict.change { close() }
         }
+    }
+
+    private func useServerVersion(of conflict: HighlightEditorViewModel.Conflict) {
+        Task { await viewModel.useServerVersion(of: conflict) }
     }
 
     private func remove() {

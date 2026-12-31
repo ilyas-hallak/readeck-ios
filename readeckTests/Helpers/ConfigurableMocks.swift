@@ -148,6 +148,14 @@ class ConfigurableGetCachedArticleUseCase: PGetCachedArticleUseCase, @unchecked 
     func execute(id: String) -> String? { result }
 }
 
+class RecordingUpdateCachedHighlightsUseCase: PUpdateCachedHighlightsUseCase, @unchecked Sendable {
+    private(set) var styles: [HighlightStyle] = []
+
+    func execute(bookmarkId: String, styles: [HighlightStyle]) async {
+        self.styles += styles
+    }
+}
+
 class ConfigurableGetCachedBookmarkDetailUseCase: PGetCachedBookmarkDetailUseCase, @unchecked Sendable {
     var result: BookmarkDetail?
 

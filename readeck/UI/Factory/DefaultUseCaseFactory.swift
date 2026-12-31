@@ -34,6 +34,7 @@ protocol UseCaseFactory {
     func makeNetworkMonitorUseCase() -> PNetworkMonitorUseCase
     func makeGetCachedBookmarksUseCase() -> PGetCachedBookmarksUseCase
     func makeGetCachedArticleUseCase() -> PGetCachedArticleUseCase
+    func makeUpdateCachedHighlightsUseCase() -> PUpdateCachedHighlightsUseCase
     func makeGetCachedBookmarkDetailUseCase() -> PGetCachedBookmarkDetailUseCase
     func makeCreateAnnotationUseCase() -> PCreateAnnotationUseCase
     func makeGetCacheSizeUseCase() -> PGetCacheSizeUseCase
@@ -236,6 +237,10 @@ final class DefaultUseCaseFactory: UseCaseFactory {
 
     func makeGetCachedArticleUseCase() -> PGetCachedArticleUseCase {
         GetCachedArticleUseCase(offlineCacheRepository: offlineCacheRepository)
+    }
+
+    func makeUpdateCachedHighlightsUseCase() -> PUpdateCachedHighlightsUseCase {
+        UpdateCachedHighlightsUseCase(offlineCacheRepository: offlineCacheRepository)
     }
 
     func makeGetCachedBookmarkDetailUseCase() -> PGetCachedBookmarkDetailUseCase {

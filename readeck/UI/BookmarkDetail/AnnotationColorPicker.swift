@@ -32,7 +32,8 @@ private struct ColorButton: View {
                 .overlay {
                     if isSelected {
                         Image(systemName: "checkmark")
-                            .font(.headline)
+                            // Fixed like the circle, so it does not outgrow it.
+                            .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(.white)
                     }
                 }

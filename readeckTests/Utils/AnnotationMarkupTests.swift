@@ -31,8 +31,8 @@ struct AnnotationMarkupTests {
     func restylingMatchesServerMarkup() {
         let note = "a <b> & \"q\" 'x'\n2 ü"
 
-        let without = AnnotationMarkup.restylingAnnotation(.stub(id: "a", color: "red"), in: markedUp)
-        let restored = AnnotationMarkup.restylingAnnotation(.stub(id: "a", color: "green", note: note), in: without)
+        let without = AnnotationMarkup.restyling(HighlightStyle(.stub(id: "a", color: "red")), in: markedUp)
+        let restored = AnnotationMarkup.restyling(HighlightStyle(.stub(id: "a", color: "green", note: note)), in: without)
 
         #expect(!without.contains("data-annotation-note"))
         #expect(!without.contains("green"))
@@ -44,7 +44,7 @@ struct AnnotationMarkupTests {
         #""></rd-annotation><script>alert(1)</script>"#, "$1 \\0 `${x}`", "</script>"
     ])
     func escapesNote(note: String) {
-        let result = AnnotationMarkup.restylingAnnotation(.stub(id: "b", color: "blue", note: note), in: markedUp)
+        let result = AnnotationMarkup.restyling(HighlightStyle(.stub(id: "b", color: "blue", note: note)), in: markedUp)
 
         #expect(!result.contains("<script>"))
         #expect(!result.contains("</script>"))
@@ -53,7 +53,7 @@ struct AnnotationMarkupTests {
 
     @Test("Only the restyled highlight is reported")
     func reportsRestyledHighlights() {
-        let new = AnnotationMarkup.restylingAnnotation(.stub(id: "b", color: "blue"), in: markedUp)
+        let new = AnnotationMarkup.restyling(HighlightStyle(.stub(id: "b", color: "blue")), in: markedUp)
 
         #expect(AnnotationMarkup.restyledHighlights(from: markedUp, to: new) == [HighlightStyle(id: "b", color: "blue")])
         #expect(AnnotationMarkup.restyledHighlights(from: markedUp, to: markedUp)?.isEmpty == true)

@@ -30,6 +30,13 @@ struct AnnotationsListView: View {
         return .loaded(viewModel.annotations)
     }
 
+    private var isConfirmingRemoval: Binding<Bool> {
+        Binding(
+            get: { viewModel.annotationToConfirm != nil },
+            set: { if !$0 { viewModel.annotationToConfirm = nil } }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -58,14 +65,14 @@ struct AnnotationsListView: View {
                             },
                             onEdit: { annotationToEdit = annotation }
                         )
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button(role: .destructive) {
-                                Task {
-                                    await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotation.id)
-                                }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: annotation.note.isEmpty) {
+                            // The destructive role would take the row away before the user confirmed.
+                            Button(role: annotation.note.isEmpty ? .destructive : nil) {
+                                Task { await viewModel.requestDeletion(of: annotation, bookmarkId: bookmarkId) }
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                     }
 
@@ -97,6 +104,10 @@ struct AnnotationsListView: View {
                 },
                 onError: { viewModel.showError($0) }
             )
+            .highlightRemovalAlert(isPresented: isConfirmingRemoval) { [annotation = viewModel.annotationToConfirm] in
+                guard let annotation else { return }
+                Task { await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotation.id) }
+            }
             .alert("Error", isPresented: $viewModel.showErrorAlert) {
                 Button("OK", role: .cancel) {}
             } message: {
@@ -134,7 +145,7 @@ private struct AnnotationRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel("Edit Highlight".localized)
+            .accessibilityLabel(editLabel)
             .accessibilityIdentifier(AccessibilityID.Annotations.editButton)
         }
         .padding(.vertical, 4)
@@ -162,6 +173,12 @@ private struct AnnotationRow: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
+    }
+
+    private var editLabel: String {
+        ["Edit Highlight".localized, annotation.text, AnnotationColor(rawValue: annotation.color)?.localizedName]
+            .compactMap(\.self)
+            .joined(separator: ", ")
     }
 
     private var highlightColor: Color {

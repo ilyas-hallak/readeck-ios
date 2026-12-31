@@ -14,6 +14,8 @@ final class HighlightEditorViewModel {
 
     private let updateAnnotationUseCase: PUpdateAnnotationUseCase
     private let getServerInfoUseCase: PGetServerInfoUseCase
+    private let getAnnotationsUseCase: PGetBookmarkAnnotationsUseCase
+    private let updateCachedHighlightsUseCase: PUpdateCachedHighlightsUseCase
     private let bookmarkId: String
     private let onChange: (Annotation) -> Void
 
@@ -34,7 +36,6 @@ final class HighlightEditorViewModel {
 
     var text: String { annotation.text }
     var color: String { pendingColor ?? annotation.color }
-    var hasNote: Bool { !annotation.note.isEmpty || !trimmedDraft.isEmpty }
     var canEditNote: Bool { serverSupportsNotes }
     /// Without server info, e.g. offline, an existing note can still be read.
     var showsNote: Bool { serverSupportsNotes || !annotation.note.isEmpty }
@@ -55,6 +56,8 @@ final class HighlightEditorViewModel {
     ) {
         self.updateAnnotationUseCase = factory.makeUpdateAnnotationUseCase()
         self.getServerInfoUseCase = factory.makeGetServerInfoUseCase()
+        self.getAnnotationsUseCase = factory.makeGetBookmarkAnnotationsUseCase()
+        self.updateCachedHighlightsUseCase = factory.makeUpdateCachedHighlightsUseCase()
         self.annotation = annotation
         self.bookmarkId = bookmarkId
         self.noteDraft = annotation.note
@@ -62,9 +65,16 @@ final class HighlightEditorViewModel {
     }
 
     func loadCapabilities() async {
-        // An unreachable server says nothing about notes, and the field must not vanish while typing.
-        guard let info = try? await getServerInfoUseCase.execute(endpoint: nil), info.isReachable else { return }
+        guard let info = try? await getServerInfoUseCase.execute(endpoint: nil) else { return }
         serverSupportsNotes = info.capabilities.supportsAnnotationNotes
+    }
+
+    /// Whether removing the highlight would also lose a note, even one just written on the web.
+    func removalLosesNote() async -> Bool {
+        guard annotation.note.isEmpty, trimmedDraft.isEmpty else { return true }
+        guard canEditNote else { return false }
+        let current = try? await getAnnotationsUseCase.execute(bookmarkId: bookmarkId)
+        return current?.contains { $0.id == annotation.id && !$0.note.isEmpty } ?? false
     }
 
     func selectColor(_ color: AnnotationColor) async {
@@ -88,11 +98,12 @@ final class HighlightEditorViewModel {
         return await save(conflict.change)
     }
 
-    func useServerVersion(of conflict: Conflict) {
+    func useServerVersion(of conflict: Conflict) async {
         switch conflict.change {
         case .color: adoptKeepingDraft(conflict.server)
         case .note: adopt(conflict.server)
         }
+        await updateOfflineCopy(with: conflict.server)
     }
 
     func editorWillClose() {
@@ -124,9 +135,10 @@ final class HighlightEditorViewModel {
             case .color: adoptKeepingDraft(updated)
             case .note: adopt(updated)
             }
+            await updateOfflineCopy(with: updated)
             return true
         } catch AnnotationUpdateError.changedOnServer(let server) {
-            handle(Conflict(change: change, server: server))
+            await handle(Conflict(change: change, server: server))
         } catch {
             Logger.viewModel.error("❌ Failed to update highlight: \(error.localizedDescription)")
             onChange(annotation)
@@ -142,11 +154,16 @@ final class HighlightEditorViewModel {
         onChange(preview)
     }
 
-    private func handle(_ conflict: Conflict) {
+    private func updateOfflineCopy(with server: Annotation) async {
+        await updateCachedHighlightsUseCase.execute(bookmarkId: bookmarkId, styles: [HighlightStyle(server)])
+    }
+
+    private func handle(_ conflict: Conflict) async {
         guard !isClosing else {
             // Nobody is left to ask, so the server's version stays.
             onChange(conflict.server)
             report("This highlight was changed elsewhere. Your change was not saved.".localized)
+            await updateOfflineCopy(with: conflict.server)
             return
         }
         onChange(annotation)

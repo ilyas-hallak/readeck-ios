@@ -153,12 +153,39 @@ final class HighlightEditorViewModelTests {
     func noteSurvivesConnectionLoss() async {
         let editor = await makeEditor()
         editor.noteDraft = "mine"
-        factory.mockGetServerInfo.result = .success(.unreachable)
+        factory.mockGetServerInfo.result = .failure(TestError.networkError)
 
         await editor.loadCapabilities()
 
         #expect(editor.canEditNote)
         #expect(editor.noteDraft == "mine")
+    }
+
+    // MARK: - Offline copy
+
+    @Test("Only what the server has goes into the offline copy")
+    func updatesOfflineCopy() async {
+        let editor = await makeEditor()
+        factory.mockUpdateAnnotation.result = .failure(TestError.networkError)
+        await editor.selectColor(.blue)
+        #expect(factory.mockUpdateCachedHighlights.styles.isEmpty)
+
+        factory.mockUpdateAnnotation.result = nil
+        await editor.selectColor(.red)
+
+        #expect(factory.mockUpdateCachedHighlights.styles == [HighlightStyle(.stub(color: "red"))])
+    }
+
+    // MARK: - Removal
+
+    @Test("Removing warns about a note, even one just written on the web", arguments: [
+        ("old", "", true), ("", "web", true), ("", "", false)
+    ])
+    func removalLosesNote(local: String, onServer: String, isLost: Bool) async {
+        let editor = await makeEditor(note: local)
+        factory.mockGetAnnotations.result = .success([.stub(note: onServer)])
+
+        #expect(await editor.removalLosesNote() == isLost)
     }
 
     // MARK: - Conflicts
@@ -191,7 +218,7 @@ final class HighlightEditorViewModelTests {
         let (editor, conflict) = try await makeConflict()
         let callCount = factory.mockUpdateAnnotation.calls.count
 
-        editor.useServerVersion(of: conflict)
+        await editor.useServerVersion(of: conflict)
 
         #expect(editor.noteDraft == "web")
         #expect(editor.color == "red")

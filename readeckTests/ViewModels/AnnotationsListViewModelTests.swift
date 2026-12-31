@@ -38,6 +38,30 @@ struct AnnotationsListViewModelTests {
         #expect(vm.errorMessage != nil)
     }
 
+    @Test("A highlight with a note is only deleted once the user confirmed")
+    func deletionOfNoteNeedsConfirmation() async {
+        let (vm, factory) = createSUT()
+        let annotation = Annotation.stub(note: "Check")
+        vm.annotations = [annotation]
+
+        await vm.requestDeletion(of: annotation, bookmarkId: "456")
+
+        #expect(vm.annotationToConfirm == annotation)
+        #expect(vm.annotations == [annotation])
+        #expect(factory.mockDeleteAnnotation.deletedAnnotationIds.isEmpty)
+    }
+
+    @Test("A highlight without a note is deleted right away")
+    func deletionWithoutNote() async {
+        let (vm, factory) = createSUT()
+        vm.annotations = [.stub()]
+
+        await vm.requestDeletion(of: .stub(), bookmarkId: "456")
+
+        #expect(vm.annotationToConfirm == nil)
+        #expect(factory.mockDeleteAnnotation.deletedAnnotationIds == ["a"])
+    }
+
     @Test("A changed highlight updates the list and is passed on to the reader")
     func changedAnnotation() {
         let (vm, _) = createSUT()

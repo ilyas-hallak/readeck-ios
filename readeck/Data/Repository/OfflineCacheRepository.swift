@@ -66,6 +66,23 @@ final class OfflineCacheRepository: POfflineCacheRepository {
         try await saveBookmarkToCache(bookmark: bookmark, html: processedHTML, saveImages: saveImages)
     }
 
+    func updateHighlights(_ styles: [HighlightStyle], inCachedArticle id: String) async throws {
+        // The HTML can be several MB, so the main thread stays out of it.
+        let context = coreDataManager.newBackgroundContext()
+        try await context.perform {
+            let request = Self.cachedArticlesRequest()
+            request.predicate = NSPredicate(format: "id == %@ AND htmlContent != nil", id)
+            request.fetchLimit = 1
+            guard let entity = try context.fetch(request).first, let html = entity.htmlContent else { return }
+
+            let updated = styles.reduce(html) { AnnotationMarkup.restyling($1, in: $0) }
+            guard updated != html else { return }
+            entity.htmlContent = updated
+            entity.cacheSize = Int64(updated.utf8.count)
+            try context.save()
+        }
+    }
+
     func getCachedArticle(id: String) -> String? {
         // Keep viewContext access on its queue; only the String? escapes.
         let context = coreDataManager.context
