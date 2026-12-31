@@ -187,7 +187,8 @@ struct BookmarksView: View {
     // MARK: - Computed Properties
 
     private var shouldShowCenteredState: Bool {
-        let isEmpty = viewModel.bookmarks?.bookmarks.isEmpty == true
+        // Nothing was loaded at all when the first request fails.
+        let isEmpty = viewModel.bookmarks?.bookmarks.isEmpty != false
         let hasError = viewModel.errorMessage != nil
         let isOfflineNonUnread = !appSettings.isNetworkConnected && state != .unread
 
