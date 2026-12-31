@@ -25,8 +25,15 @@ struct ScrollTracker {
     private(set) var accumulatedScrollDown: CGFloat = 0
     private(set) var lastSentProgress: Double = 0
     private(set) var toolbarVisible: Bool = true
+    private var isContentMeasured = false
 
     // MARK: - Logic
+
+    /// Call once the article has its real height. Changing from the placeholder height to the
+    /// real one moves the end of the content, which would look like scrolling.
+    mutating func contentWasMeasured() {
+        isContentMeasured = true
+    }
 
     mutating func update(endPosition: CGFloat, containerHeight: CGFloat) -> Result {
         // Detect container height change (toolbar show/hide) — skip first call
@@ -38,24 +45,21 @@ struct ScrollTracker {
         }
         previousContainerHeight = containerHeight
 
-        // Update initial position if content grows (WebView still loading)
-        if endPosition > initialContentEndPosition && endPosition > containerHeight * 1.2 {
-            initialContentEndPosition = endPosition
-        }
-
-        guard initialContentEndPosition > 0 else {
+        guard isContentMeasured, endPosition > 0 else {
+            previousEndPosition = endPosition
             return Result(readingProgress: nil, shouldUpdateProgress: false, isToolbarVisible: nil)
         }
 
+        // Update initial position if content grows (images still loading)
+        initialContentEndPosition = max(initialContentEndPosition, endPosition)
+
         let totalScrollableDistance = initialContentEndPosition - containerHeight
 
-        // Content fits into the container: there is nothing left to scroll, so it is fully read
+        // Content fits into the container: opening it is not reading it, so there is no progress
         guard totalScrollableDistance > 0 else {
             toolbarVisible = true
             previousEndPosition = endPosition
-            let reachedEnd = lastSentProgress < 1.0
-            lastSentProgress = 1.0
-            return Result(readingProgress: 1.0, shouldUpdateProgress: reachedEnd, isToolbarVisible: true)
+            return Result(readingProgress: nil, shouldUpdateProgress: false, isToolbarVisible: true)
         }
 
         // Keep the toolbar pinned for short articles (less than 1.5x screen height of scrollable

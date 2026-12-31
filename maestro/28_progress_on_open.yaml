@@ -1,0 +1,77 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Opening an article must not change its reading progress. A link opens it in a
+# sheet, where the still empty article used to fit on the screen and counted as
+# 100 %. The app sends the progress one second after the last change.
+- runScript:
+    file: scripts/create_article.js
+    env:
+      PARAGRAPHS: "1"
+- runFlow: subflows/launch_signed_in.yaml
+
+# Fits on the screen, opened from a link and from the list.
+- openLink: "readeck://bookmark/${output.articleId}"
+- tapOn:
+    text: "Open|Öffnen"
+    optional: true
+- extendedWaitUntil:
+    visible: "Plain text that is long enough.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "never there"
+    timeout: 4000
+    optional: true
+- tapOn: "Done|Fertig"
+- tapOn:
+    id: "bookmarks.row.${output.articleId}"
+- extendedWaitUntil:
+    visible: "Plain text that is long enough.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "never there"
+    timeout: 4000
+    optional: true
+- runScript:
+    file: scripts/read_progress.js
+    env:
+      BOOKMARK_ID: "${output.articleId}"
+- assertTrue: "${output.readProgress == 0}"
+
+# Several screens long, nothing on opening and 100 % at the end.
+- runScript:
+    file: scripts/create_article.js
+    env:
+      PARAGRAPHS: "12"
+- openLink: "readeck://bookmark/${output.articleId}"
+- tapOn:
+    text: "Open|Öffnen"
+    optional: true
+- extendedWaitUntil:
+    visible: "Plain text that is long enough.*"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "never there"
+    timeout: 4000
+    optional: true
+- runScript:
+    file: scripts/read_progress.js
+    env:
+      BOOKMARK_ID: "${output.articleId}"
+- assertTrue: "${output.readProgress == 0}"
+- repeat:
+    times: 8
+    commands:
+      - swipe:
+          start: "50%, 80%"
+          end: "50%, 20%"
+- extendedWaitUntil:
+    visible: "never there"
+    timeout: 4000
+    optional: true
+- runScript:
+    file: scripts/read_progress.js
+    env:
+      BOOKMARK_ID: "${output.articleId}"
+- assertTrue: "${output.readProgress == 100}"

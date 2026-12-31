@@ -173,8 +173,11 @@ struct NativeWebView: View {
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
 
             do {
-                // Try to get height via JavaScript - use simple document.body.scrollHeight
-                let result = try await webPage.callJavaScript("return document.body.scrollHeight")
+                // Empty until the whole article is there: the blank page shown before and a
+                // half loaded article have a height as well.
+                let result = try await webPage.callJavaScript("""
+                return window.getContentHeight && document.readyState !== 'loading' ? document.body.scrollHeight : null
+                """)
 
                 if let height = result as? Double, height > 0 {
                     let cgHeight = Double(height)

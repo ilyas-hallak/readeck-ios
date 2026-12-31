@@ -3,10 +3,60 @@ import XCTest
 
 final class ScrollTrackerTests: XCTestCase {
 
+    /// A tracker for an article that already has its real height.
+    private func makeTracker() -> ScrollTracker {
+        var tracker = ScrollTracker()
+        tracker.contentWasMeasured()
+        return tracker
+    }
+
+    // MARK: - Opening an Article
+
+    func testPlaceholderHeightReportsNoProgress() {
+        var tracker = ScrollTracker()
+
+        // Opened in a sheet: the container grows past the content while it slides in
+        for containerHeight in [400, 700, 940, 940] as [CGFloat] {
+            let result = tracker.update(endPosition: 930, containerHeight: containerHeight)
+            XCTAssertNil(result.readingProgress)
+            XCTAssertFalse(result.shouldUpdateProgress)
+        }
+
+        tracker.contentWasMeasured()
+        let result = tracker.update(endPosition: 8000, containerHeight: 940)
+        XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.001)
+        XCTAssertFalse(result.shouldUpdateProgress)
+    }
+
+    func testShrinkingFromPlaceholderIsNotScrolling() {
+        var tracker = ScrollTracker()
+
+        _ = tracker.update(endPosition: 1000, containerHeight: 700)
+        tracker.contentWasMeasured()
+
+        let result = tracker.update(endPosition: 850, containerHeight: 700)
+        XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.001)
+    }
+
+    func testArticleGrowingWithSlowImagesIsNotRead() {
+        var tracker = makeTracker()
+
+        // Only the text is there and fits, the images follow
+        XCTAssertNil(tracker.update(endPosition: 700, containerHeight: 750).readingProgress)
+
+        let grown = tracker.update(endPosition: 3000, containerHeight: 750)
+        XCTAssertEqual(grown.readingProgress ?? -1, 0, accuracy: 0.001)
+        XCTAssertFalse(grown.shouldUpdateProgress)
+
+        let end = tracker.update(endPosition: 750, containerHeight: 750)
+        XCTAssertEqual(end.readingProgress ?? -1, 1, accuracy: 0.001)
+        XCTAssertTrue(end.shouldUpdateProgress)
+    }
+
     // MARK: - Reading Progress
 
     func testProgressCalculation() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // First call sets initialContentEndPosition and returns progress 0
         let r1 = tracker.update(endPosition: 8000, containerHeight: 700)
@@ -18,7 +68,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testProgressAt50Percent() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Initialize: content end at 2000, container 700 → scrollable distance = 1300 (> 1.5x container)
         _ = tracker.update(endPosition: 2000, containerHeight: 700)
@@ -28,7 +78,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testProgressAt100Percent() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Initialize: content end at 2000, scrollable distance = 1300
         _ = tracker.update(endPosition: 2000, containerHeight: 700)
@@ -38,7 +88,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testProgressLocksAt100() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 2000, containerHeight: 700)
 
@@ -53,7 +103,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testShouldUpdateProgress() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Initialize: scrollable distance = 1300
         _ = tracker.update(endPosition: 2000, containerHeight: 700)
@@ -68,19 +118,17 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testShortContentAlwaysShowsToolbar() {
-        var tracker = ScrollTracker()
-        tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Content shorter than container
         let result = tracker.update(endPosition: 500, containerHeight: 700)
-        // initialContentEndPosition won't be set (500 < 700 * 1.2)
-        XCTAssertNil(result.readingProgress)
+        XCTAssertEqual(result.isToolbarVisible, true)
     }
 
     // MARK: - Short Content Progress
 
     func testShortScrollableContentReportsProgress() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Content end at 900, container 700 -> scrollable distance 200,
         // far below the 1050pt threshold that keeps the toolbar pinned
@@ -93,7 +141,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testShortScrollableContentReaches100Percent() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 900, containerHeight: 700)
 
@@ -103,37 +151,19 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertTrue(result.shouldUpdateProgress, "Reaching the end must be persisted")
     }
 
-    func testFullyVisibleContentReportsFullProgress() {
-        var tracker = ScrollTracker()
+    func testArticleThatFitsReportsNoProgress() {
+        var tracker = makeTracker()
 
-        // Content was measured while it was taller than the container
-        _ = tracker.update(endPosition: 1000, containerHeight: 700)
-        // Container grows past the content - the first call after a container change is skipped
-        _ = tracker.update(endPosition: 1000, containerHeight: 1100)
-
-        let result = tracker.update(endPosition: 1000, containerHeight: 1100)
-        XCTAssertEqual(result.readingProgress ?? -1, 1.0, accuracy: 0.01,
-                       "Content that fits on screen is fully read")
-        XCTAssertTrue(result.shouldUpdateProgress)
-        XCTAssertEqual(result.isToolbarVisible, true)
-    }
-
-    func testFullyVisibleContentUpdatesProgressOnlyOnce() {
-        var tracker = ScrollTracker()
-
-        _ = tracker.update(endPosition: 1000, containerHeight: 700)
-        _ = tracker.update(endPosition: 1000, containerHeight: 1100)
-
-        let first = tracker.update(endPosition: 1000, containerHeight: 1100)
-        XCTAssertTrue(first.shouldUpdateProgress)
-
-        let second = tracker.update(endPosition: 1000, containerHeight: 1100)
-        XCTAssertEqual(second.readingProgress ?? -1, 1.0, accuracy: 0.01)
-        XCTAssertFalse(second.shouldUpdateProgress, "100% should only be sent once")
+        for _ in 1...2 {
+            let result = tracker.update(endPosition: 500, containerHeight: 700)
+            XCTAssertNil(result.readingProgress, "Opening an article is not reading it")
+            XCTAssertFalse(result.shouldUpdateProgress)
+            XCTAssertEqual(result.isToolbarVisible, true)
+        }
     }
 
     func testShortContentKeepsToolbarPinned() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 900, containerHeight: 700)
 
@@ -156,7 +186,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarHidesOnScrollDown() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Initialize
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
@@ -168,7 +198,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarHidesEarlyInLongArticle() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         // Long article: 5% of the scrollable distance would be almost 2000pt
         _ = tracker.update(endPosition: 40000, containerHeight: 700)
@@ -180,7 +210,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarDoesNotHideOnSmallScrollDown() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
         tracker.scrollDownThresholdRatio = 0.06
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
@@ -191,7 +221,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarHidesAfterAccumulatedScrollDown() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
         tracker.scrollDownThresholdRatio = 0.06
         tracker.scrollUpThresholdRatio = 0.12
 
@@ -212,7 +242,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarShowsAfterScrollUpThreshold() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
         tracker.scrollUpThresholdRatio = 0.12
 
         // Initialize with container = 700 → threshold = 84
@@ -234,7 +264,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarSmallScrollUpDoesNotShow() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
         tracker.scrollUpThresholdRatio = 0.12
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
@@ -249,7 +279,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testToolbarShowsAtTop() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
         // Scroll down to hide
@@ -263,7 +293,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testAccumulatedScrollUpResetsOnDirectionChange() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
         tracker.scrollUpThresholdRatio = 0.12
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
@@ -283,7 +313,7 @@ final class ScrollTrackerTests: XCTestCase {
     // MARK: - Container Height Changes
 
     func testContainerHeightChangeSkipsUpdate() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
         _ = tracker.update(endPosition: 7500, containerHeight: 700)
@@ -295,7 +325,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testContainerHeightChangeDoesNotInflateInitialPosition() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
         let initialBefore = tracker.initialContentEndPosition
@@ -308,7 +338,7 @@ final class ScrollTrackerTests: XCTestCase {
     }
 
     func testResumeNormallyAfterContainerChange() {
-        var tracker = ScrollTracker()
+        var tracker = makeTracker()
 
         _ = tracker.update(endPosition: 8000, containerHeight: 700)
         _ = tracker.update(endPosition: 7500, containerHeight: 700)
