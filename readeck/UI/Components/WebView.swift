@@ -62,7 +62,6 @@ struct WebView: UIViewRepresentable {
         let selectedFontFamily = settings.fontFamily ?? .serif
 
         var renderHasher = Hasher()
-        renderHasher.combine(htmlContent)
         renderHasher.combine(settings.webViewIdentifier)
         renderHasher.combine(fontSize)
         renderHasher.combine(horizontalMargin)
@@ -72,8 +71,13 @@ struct WebView: UIViewRepresentable {
         renderHasher.combine(selectedAnnotationId)
         let renderKey = renderHasher.finalize()
 
-        guard context.coordinator.lastRenderKey != renderKey else { return }
-        context.coordinator.lastRenderKey = renderKey
+        let coordinator = context.coordinator
+        let renderedHTML = coordinator.lastRenderKey == renderKey ? coordinator.lastHTML : nil
+        guard renderedHTML != htmlContent else { return }
+        coordinator.lastRenderKey = renderKey
+        coordinator.lastHTML = htmlContent
+
+        if let renderedHTML, !webView.isLoading, restyleHighlights(in: webView, from: renderedHTML) { return }
 
         // Resolve color theme (same source the SwiftUI chrome uses)
         let colorTheme = settings.readerColorTheme ?? .system
@@ -276,51 +280,7 @@ struct WebView: UIViewRepresentable {
                 }
                 """ : "")
 
-                /* Annotation Highlighting - for rd-annotation tags */
-                rd-annotation {
-                    display: inline;
-                    border-radius: 3px;
-                    padding: 2px 0;
-                    transition: background-color 0.3s ease, box-shadow 0.3s ease;
-                    -webkit-box-decoration-break: clone;
-                    box-decoration-break: clone;
-                }
-
-                /* Yellow annotations */
-                rd-annotation[data-annotation-color="yellow"] {
-                    background-color: \(AnnotationColor.yellow.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="yellow"].selected {
-                    background-color: \(AnnotationColor.yellow.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.yellow.cssColorWithOpacity(0.6));
-                }
-
-                /* Green annotations */
-                rd-annotation[data-annotation-color="green"] {
-                    background-color: \(AnnotationColor.green.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="green"].selected {
-                    background-color: \(AnnotationColor.green.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.green.cssColorWithOpacity(0.6));
-                }
-
-                /* Blue annotations */
-                rd-annotation[data-annotation-color="blue"] {
-                    background-color: \(AnnotationColor.blue.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="blue"].selected {
-                    background-color: \(AnnotationColor.blue.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.blue.cssColorWithOpacity(0.6));
-                }
-
-                /* Red annotations */
-                rd-annotation[data-annotation-color="red"] {
-                    background-color: \(AnnotationColor.red.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="red"].selected {
-                    background-color: \(AnnotationColor.red.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.red.cssColorWithOpacity(0.6));
-                }
+                \(AnnotationMarkup.highlightCSS)
                 /* Custom user CSS */
                 \(settings.customCSS ?? "")
             </style>
@@ -357,14 +317,28 @@ struct WebView: UIViewRepresentable {
                 \(generateScrollToAnnotationJS())
 
                 // Text Selection and Annotation Overlay
-                \(generateAnnotationOverlayJS(isDarkMode: isDarkMode))
+                \(generateAnnotationOverlayJS())
 
-                \(AnnotationMarkup.tapHandlerScript(report: "id => window.webkit.messageHandlers.annotationTapped.postMessage(id)"))
+                \(AnnotationMarkup.highlightScript(report: "id => window.webkit.messageHandlers.annotationTapped.postMessage(id)"))
             </script>
         </body>
         </html>
         """
         webView.loadHTMLString(styledHTML, baseURL: nil)
+    }
+
+    /// Restyles highlights in place, so a new color or note keeps the reading position.
+    /// Returns false when the article has to be rendered again.
+    private func restyleHighlights(in webView: WKWebView, from renderedHTML: String) -> Bool {
+        guard let styles = AnnotationMarkup.restyledHighlights(from: renderedHTML, to: htmlContent),
+              let json = AnnotationMarkup.scriptArgument(for: styles) else { return false }
+        webView.callAsyncJavaScript(
+            AnnotationMarkup.restyleCall + "debouncedHeightUpdate();",
+            arguments: ["styles": json],
+            in: nil,
+            in: .page
+        )
+        return true
     }
 
     func dismantleUIView(_ webView: WKWebView, coordinator: WebViewCoordinator) {
@@ -431,11 +405,7 @@ struct WebView: UIViewRepresentable {
         """
     }
 
-    private func generateAnnotationOverlayJS(isDarkMode: Bool) -> String {
-        let yellowColor = AnnotationColor.yellow.cssColor(isDark: isDarkMode)
-        let greenColor = AnnotationColor.green.cssColor(isDark: isDarkMode)
-        let blueColor = AnnotationColor.blue.cssColor(isDark: isDarkMode)
-        let redColor = AnnotationColor.red.cssColor(isDark: isDarkMode)
+    private func generateAnnotationOverlayJS() -> String {
         let highlightLabel = NSLocalizedString("Highlight", comment: "")
 
         return """
@@ -737,8 +707,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     // WebView reference
     weak var webView: WKWebView?
 
-    // Identifies the currently rendered document, so unrelated view updates don't reload it
+    // Identify the currently rendered document, so unrelated view updates don't reload it
     var lastRenderKey: Int?
+    var lastHTML: String?
 
     // Height management
     var lastHeight: Double = 0

@@ -96,6 +96,10 @@ final class StubAPI: PAPI, @unchecked Sendable {
         throw StubError.notStubbed("createAnnotation")
     }
 
+    func updateAnnotation(bookmarkId: String, annotationId: String, updateRequest: UpdateAnnotationRequestDto) async throws -> [AnnotationDto] {
+        throw StubError.notStubbed("updateAnnotation")
+    }
+
     func deleteAnnotation(bookmarkId: String, annotationId: String) async throws {
         throw StubError.notStubbed("deleteAnnotation")
     }

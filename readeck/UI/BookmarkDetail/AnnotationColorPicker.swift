@@ -1,51 +1,26 @@
 import SwiftUI
 
 struct AnnotationColorPicker: View {
-    let selectedText: String
+    /// The highlight's color on the server. No color is marked when the app does not know it.
+    let selectedColor: String
     let onColorSelected: (AnnotationColor) -> Void
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 16) {
-            Text("Highlight Text")
-                .font(.headline)
-
-            Text(selectedText)
-                .font(.body)
-                .foregroundColor(.secondary)
-                .lineLimit(3)
-                .padding()
-                .frame(maxWidth: .infinity)
-                .background(Color.gray.opacity(0.1))
-                .cornerRadius(8)
-
-            Text("Select Color")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-
-            HStack(spacing: 16) {
-                ForEach(Constants.annotationColors, id: \.self) { color in
-                    ColorButton(color: color, onTap: handleColorSelection)
-                }
+        HStack(spacing: 16) {
+            ForEach(Constants.annotationColors, id: \.self) { color in
+                ColorButton(
+                    color: color,
+                    isSelected: color.rawValue == selectedColor,
+                    onTap: onColorSelected
+                )
             }
-
-            Button("Cancel") {
-                dismiss()
-            }
-            .foregroundColor(.secondary)
         }
-        .padding(24)
-        .frame(maxWidth: 400)
-    }
-
-    private func handleColorSelection(_ color: AnnotationColor) {
-        onColorSelected(color)
-        dismiss()
     }
 }
 
-struct ColorButton: View {
+private struct ColorButton: View {
     let color: AnnotationColor
+    let isSelected: Bool
     let onTap: (AnnotationColor) -> Void
     @Environment(\.colorScheme) private var colorScheme
 
@@ -53,11 +28,24 @@ struct ColorButton: View {
         Button(action: { onTap(color) }) {
             Circle()
                 .fill(color.swiftUIColor(isDark: colorScheme == .dark))
-                .frame(width: 50, height: 50)
-                .overlay(
-                    Circle()
-                        .stroke(Color.primary.opacity(0.2), lineWidth: 1)
-                )
+                .frame(width: 44, height: 44)
+                .overlay {
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            // Fixed like the circle, so it does not outgrow it.
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
         }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(color.localizedName)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier(AccessibilityID.HighlightEditor.color(color))
     }
+}
+
+#Preview {
+    AnnotationColorPicker(selectedColor: "green") { _ in }
+        .padding()
 }

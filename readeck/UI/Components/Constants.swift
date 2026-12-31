@@ -23,6 +23,15 @@ enum AnnotationColor: String, CaseIterable, Codable {
     case blue
     case red
 
+    var localizedName: String {
+        switch self {
+        case .yellow: return "Yellow".localized
+        case .green: return "Green".localized
+        case .blue: return "Blue".localized
+        case .red: return "Red".localized
+        }
+    }
+
     // Base hex color for buttons and overlays
     var hexColor: String {
         switch self {
@@ -48,15 +57,14 @@ enum AnnotationColor: String, CaseIterable, Codable {
         return Color(red: r / 255, green: g / 255, blue: b / 255)
     }
 
-    // CSS rgba string for JavaScript (for highlighting)
-    func cssColor(isDark: Bool) -> String {
+    /// The color as "r, g, b" for use inside a CSS `rgba()`.
+    var cssRGB: String {
         let (r, g, b) = rgb
-        return "rgba(\(Int(r)), \(Int(g)), \(Int(b)), 0.3)"
+        return "\(Int(r)), \(Int(g)), \(Int(b))"
     }
 
     // CSS rgba string with custom opacity
     func cssColorWithOpacity(_ opacity: Double) -> String {
-        let (r, g, b) = rgb
-        return "rgba(\(Int(r)), \(Int(g)), \(Int(b)), \(opacity))"
+        "rgba(\(cssRGB), \(opacity))"
     }
 }

@@ -3,9 +3,11 @@ import SwiftUI
 struct AnnotationsListView: View {
     let bookmarkId: String
     @State private var viewModel = AnnotationsListViewModel()
+    @State private var annotationToEdit: Annotation?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppSettings.self) private var appSettings
     var onAnnotationTap: ((String) -> Void)?
+    var onAnnotationChanged: ((Annotation) -> Void)?
     var onAnnotationDeleted: ((String) -> Void)?
 
     enum ViewState {
@@ -28,6 +30,13 @@ struct AnnotationsListView: View {
         return .loaded(viewModel.annotations)
     }
 
+    private var isConfirmingRemoval: Binding<Bool> {
+        Binding(
+            get: { viewModel.annotationToConfirm != nil },
+            set: { if !$0 { viewModel.annotationToConfirm = nil } }
+        )
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -41,41 +50,29 @@ struct AnnotationsListView: View {
 
                 case .empty:
                     ContentUnavailableView(
-                        "No Annotations",
+                        "No Highlights",
                         systemImage: "pencil.slash",
-                        description: Text("This bookmark has no annotations yet.")
+                        description: Text("This bookmark has no highlights yet.")
                     )
 
                 case .loaded(let annotations):
                     ForEach(annotations) { annotation in
-                        Button(action: {
-                            onAnnotationTap?(annotation.id)
-                            dismiss()
-                        }) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                if !annotation.text.isEmpty {
-                                    Text(annotation.text)
-                                        .font(.body)
-                                        .foregroundColor(.primary)
-                                }
-
-                                Text(formatDate(annotation.created))
-                                    .font(.caption)
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.vertical, 4)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button(role: .destructive) {
-                                Task {
-                                    await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotation.id)
-                                }
+                        AnnotationRow(
+                            annotation: annotation,
+                            onTap: {
+                                onAnnotationTap?(annotation.id)
+                                dismiss()
+                            },
+                            onEdit: { annotationToEdit = annotation }
+                        )
+                        .swipeActions(edge: .trailing, allowsFullSwipe: annotation.note.isEmpty) {
+                            // The destructive role would take the row away before the user confirmed.
+                            Button(role: annotation.note.isEmpty ? .destructive : nil) {
+                                Task { await viewModel.requestDeletion(of: annotation, bookmarkId: bookmarkId) }
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                     }
 
@@ -84,7 +81,7 @@ struct AnnotationsListView: View {
                 }
             }
             .oledScrollBackground(appSettings.theme.isOLED)
-            .navigationTitle("Annotations")
+            .navigationTitle("Highlights")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -94,8 +91,22 @@ struct AnnotationsListView: View {
                 }
             }
             .task {
+                viewModel.onAnnotationChanged = onAnnotationChanged
                 viewModel.onAnnotationDeleted = onAnnotationDeleted
                 await viewModel.loadAnnotations(for: bookmarkId)
+            }
+            .highlightEditorSheet(
+                annotation: $annotationToEdit,
+                bookmarkId: bookmarkId,
+                onChange: { viewModel.annotationWasChanged($0) },
+                onRemove: { annotation in
+                    Task { await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotation.id) }
+                },
+                onError: { viewModel.showError($0) }
+            )
+            .highlightRemovalAlert(isPresented: isConfirmingRemoval) { [annotation = viewModel.annotationToConfirm] in
+                guard let annotation else { return }
+                Task { await viewModel.deleteAnnotation(bookmarkId: bookmarkId, annotationId: annotation.id) }
             }
             .alert("Error", isPresented: $viewModel.showErrorAlert) {
                 Button("OK", role: .cancel) {}
@@ -105,6 +116,73 @@ struct AnnotationsListView: View {
                 }
             }
         }
+    }
+}
+
+private struct AnnotationRow: View {
+    let annotation: Annotation
+    let onTap: () -> Void
+    let onEdit: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button(action: onTap) {
+                HStack(spacing: 12) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(highlightColor)
+                        .frame(width: 4)
+                    details
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onEdit) {
+                Image(systemName: "square.and.pencil")
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(editLabel)
+            .accessibilityIdentifier(AccessibilityID.Annotations.editButton)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !annotation.text.isEmpty {
+                Text(annotation.text)
+                    .font(.body)
+                    .foregroundColor(.primary)
+            }
+
+            if !annotation.note.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "note.text")
+                        .accessibilityHidden(true)
+                    Text(annotation.note)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+
+            Text(formatDate(annotation.created))
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var editLabel: String {
+        ["Edit Highlight".localized, annotation.text, AnnotationColor(rawValue: annotation.color)?.localizedName]
+            .compactMap(\.self)
+            .joined(separator: ", ")
+    }
+
+    private var highlightColor: Color {
+        AnnotationColor(rawValue: annotation.color)?.swiftUIColor(isDark: colorScheme == .dark) ?? .gray
     }
 
     private func formatDate(_ dateString: String) -> String {

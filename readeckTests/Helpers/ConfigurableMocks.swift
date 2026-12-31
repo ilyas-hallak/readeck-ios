@@ -148,6 +148,14 @@ class ConfigurableGetCachedArticleUseCase: PGetCachedArticleUseCase, @unchecked 
     func execute(id: String) -> String? { result }
 }
 
+class RecordingUpdateCachedHighlightsUseCase: PUpdateCachedHighlightsUseCase, @unchecked Sendable {
+    private(set) var styles: [HighlightStyle] = []
+
+    func execute(bookmarkId: String, styles: [HighlightStyle]) async {
+        self.styles += styles
+    }
+}
+
 class ConfigurableGetCachedBookmarkDetailUseCase: PGetCachedBookmarkDetailUseCase, @unchecked Sendable {
     var result: BookmarkDetail?
 
@@ -187,6 +195,42 @@ class ConfigurableCreateAnnotationUseCase: PCreateAnnotationUseCase, @unchecked 
 
     func execute(bookmarkId: String, text: String, startOffset: Int, endOffset: Int, startSelector: String, endSelector: String) async throws {
         _ = try result.get()
+    }
+}
+
+extension Annotation {
+    static func stub(id: String = "a", color: String = "yellow", note: String = "") -> Annotation {
+        Annotation(
+            id: id,
+            text: "text",
+            created: "",
+            startOffset: 0,
+            endOffset: 4,
+            startSelector: "p",
+            endSelector: "p",
+            color: color,
+            note: note
+        )
+    }
+}
+
+class ConfigurableUpdateAnnotationUseCase: PUpdateAnnotationUseCase, @unchecked Sendable {
+    /// Applies the change to the annotation unless a test sets a result.
+    var result: Result<Annotation, Error>?
+    /// Runs while the request is on its way.
+    var whileSaving: (@MainActor () -> Void)?
+    private(set) var calls: [(annotation: Annotation, change: AnnotationChange)] = []
+
+    func execute(bookmarkId: String, annotation: Annotation, change: AnnotationChange) async throws -> Annotation {
+        calls.append((annotation, change))
+        await whileSaving?()
+        if let result { return try result.get() }
+        var updated = annotation
+        switch change {
+        case .color(let color): updated.color = color
+        case .note(let note): updated.note = note
+        }
+        return updated
     }
 }
 

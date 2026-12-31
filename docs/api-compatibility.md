@@ -68,7 +68,7 @@ Gesucht wurde in `docs/`, CHANGELOG und den Issues #166, #844, #904.
 | Conditional Requests (ETag) mit Token | 0.20.0 | CHANGELOG: "HTTP cache couldn't work with an API token" |
 | Labels-Detail via `?name=` | 0.20.0 | vorher `/labels/{label}`, Umbau wegen Sonderzeichen in Labels |
 | `PATCH` auf Annotationen (Farben) | 0.17.0 | mit "Colored highlights" |
-| Annotation `note`-Feld | 0.22.0 | CHANGELOG |
+| Annotation `note`-Feld | 0.22.0 | CHANGELOG; 0.21.6 beantwortet ein `PATCH` mit `note` mit 200 und verwirft sie, höchstens 1024 Unicode-Zeichen (Code Points), gemessen gegen 0.21.6, 0.22.3 und 0.23.6 |
 | Bookmark-User-Note, `has_notes`-Filter | 0.23.0 | Commit `9f7031d5` |
 | Teilen per öffentlichem Link (`GET share/link`) und per E-Mail (`POST share/email`) | 0.19.0 | Commits `9d049d72`, `99668813`; E-Mail zusätzlich nur mit Feature `email` |
 | `read_progress`, `read_anchor`, `word_count`, `reading_time` | 0.17.0 | `docs/api/bookmarks/types.yaml`, fehlt in 0.16.0 |

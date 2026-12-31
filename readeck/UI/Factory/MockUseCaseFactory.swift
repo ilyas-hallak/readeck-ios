@@ -15,6 +15,10 @@ final class MockUseCaseFactory: UseCaseFactory {
         MockGetCachedBookmarksUseCase()
     }
 
+    func makeUpdateCachedHighlightsUseCase() -> any PUpdateCachedHighlightsUseCase {
+        MockUpdateCachedHighlightsUseCase()
+    }
+
     func makeGetCachedArticleUseCase() -> any PGetCachedArticleUseCase {
         MockGetCachedArticleUseCase()
     }
@@ -125,6 +129,10 @@ final class MockUseCaseFactory: UseCaseFactory {
 
     func makeGetBookmarkAnnotationsUseCase() -> PGetBookmarkAnnotationsUseCase {
         MockGetBookmarkAnnotationsUseCase()
+    }
+
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase {
+        MockUpdateAnnotationUseCase()
     }
 
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase {
@@ -388,6 +396,12 @@ final class MockGetBookmarkAnnotationsUseCase: PGetBookmarkAnnotationsUseCase {
     }
 }
 
+final class MockUpdateAnnotationUseCase: PUpdateAnnotationUseCase {
+    func execute(bookmarkId: String, annotation: Annotation, change: AnnotationChange) async throws -> Annotation {
+        annotation
+    }
+}
+
 final class MockDeleteAnnotationUseCase: PDeleteAnnotationUseCase {
     func execute(bookmarkId: String, annotationId: String) async throws {
         // Mock implementation - do nothing
@@ -511,6 +525,10 @@ final class MockGetCachedBookmarksUseCase: PGetCachedBookmarksUseCase {
     func execute() async throws -> [Bookmark] {
         [Bookmark.mock]
     }
+}
+
+final class MockUpdateCachedHighlightsUseCase: PUpdateCachedHighlightsUseCase {
+    func execute(bookmarkId: String, styles: [HighlightStyle]) async {}
 }
 
 final class MockGetCachedArticleUseCase: PGetCachedArticleUseCase {

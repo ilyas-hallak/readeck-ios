@@ -18,6 +18,7 @@ final class BookmarkDetailViewModel {
     private let exportArticlePDFUseCase: PExportArticlePDFUseCase
     private let networkMonitorUseCase: PNetworkMonitorUseCase
     private let getServerInfoUseCase: PGetServerInfoUseCase
+    private let updateCachedHighlightsUseCase: PUpdateCachedHighlightsUseCase
     private let createShareLinkUseCase: PCreateShareLinkUseCase
     private let syncPendingBookmarkChangesUseCase: PSyncPendingBookmarkChangesUseCase
 
@@ -126,6 +127,7 @@ final class BookmarkDetailViewModel {
         self.exportArticlePDFUseCase = factory.makeExportArticlePDFUseCase()
         self.networkMonitorUseCase = factory.makeNetworkMonitorUseCase()
         self.getServerInfoUseCase = factory.makeGetServerInfoUseCase()
+        self.updateCachedHighlightsUseCase = factory.makeUpdateCachedHighlightsUseCase()
         self.createShareLinkUseCase = factory.makeCreateShareLinkUseCase()
         self.syncPendingBookmarkChangesUseCase = factory.makeSyncPendingBookmarkChangesUseCase()
         self.factory = factory
@@ -289,19 +291,32 @@ final class BookmarkDetailViewModel {
         Logger.viewModel.info("   Images in cached HTML: \(base64Count) Base64, \(httpCount) HTTP")
 
         // Refresh from server in background to pick up annotations
-        // that were added or removed since the article was cached
+        // that were added, changed or removed since the article was cached
         Task {
             do {
                 let serverHTML = try await getBookmarkArticleUseCase.execute(id: id)
-                if AnnotationMarkup.annotationIds(in: serverHTML) != AnnotationMarkup.annotationIds(in: cachedHTML) {
-                    Logger.viewModel.info("🔄 Server annotations differ from cache, updating")
-                    articleContent = serverHTML
-                    processArticleContent()
-                }
+                await showServerHighlights(of: serverHTML, over: cachedHTML, id: id)
             } catch {
                 Logger.viewModel.info("⚠️ Background refresh failed: \(error.localizedDescription)")
             }
         }
+    }
+
+    private func showServerHighlights(of serverHTML: String, over cachedHTML: String, id: String) async {
+        // The user changed a highlight in the meantime, so the server's answer may be older.
+        guard articleContent == cachedHTML else { return }
+        guard let styles = AnnotationMarkup.changedStyles(from: cachedHTML, to: serverHTML) else {
+            Logger.viewModel.info("🔄 Server annotations differ from cache, updating")
+            articleContent = serverHTML
+            processArticleContent()
+            return
+        }
+        guard !styles.isEmpty else { return }
+        // Only colors or notes differ. Keeping the cached article avoids a reload that would
+        // lose the reading position, because its embedded images differ from the server's.
+        articleContent = styles.reduce(cachedHTML) { AnnotationMarkup.restyling($1, in: $0) }
+        processArticleContent()
+        await updateCachedHighlightsUseCase.execute(bookmarkId: id, styles: styles)
     }
 
     private func presentArticle(_ html: String) {
@@ -570,8 +585,35 @@ final class BookmarkDetailViewModel {
         processArticleContent()
     }
 
-    func annotationText(for annotationId: String) -> String? {
-        annotations.first { $0.id == annotationId }?.text
+    /// Shows a highlight's new color or note in the article.
+    func annotationWasChanged(_ annotation: Annotation) {
+        if let index = annotations.firstIndex(where: { $0.id == annotation.id }) {
+            annotations[index] = annotation
+        }
+        if !annotation.note.isEmpty {
+            // Shaking the device must not take the note along with the new highlight.
+            discardUndo(of: annotation.id)
+        }
+        articleContent = AnnotationMarkup.restyling(HighlightStyle(annotation), in: articleContent)
+        processArticleContent()
+    }
+
+    /// The highlight behind a tap. The list is missing when it could not be loaded with the article.
+    func annotation(id: String, bookmarkId: String) async -> Annotation? {
+        if let annotation = annotations.first(where: { $0.id == id }) { return annotation }
+        do {
+            annotations = try await getBookmarkAnnotationsUseCase.execute(bookmarkId: bookmarkId)
+            if !annotations.contains(where: { $0.id == id }) {
+                actionErrorMessage = "This highlight no longer exists. It was removed elsewhere.".localized
+            }
+        } catch {
+            Logger.viewModel.error("❌ Failed to load annotations: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not load the highlight. Check your connection and try again.",
+                comment: "Annotation load error"
+            )
+        }
+        return annotations.first { $0.id == id }
     }
 
     /// Drops the undo actions of all new highlights, e.g. when the article is closed.

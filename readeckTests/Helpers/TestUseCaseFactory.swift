@@ -15,10 +15,12 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockSettingsRepository = MockSettingsRepository()
     let mockSummarizeArticle = ConfigurableSummarizeArticleUseCase()
     let mockGetCachedArticle = ConfigurableGetCachedArticleUseCase()
+    let mockUpdateCachedHighlights = RecordingUpdateCachedHighlightsUseCase()
     let mockGetCachedBookmarks = ConfigurableGetCachedBookmarksUseCase()
     let mockGetCachedBookmarkDetail = ConfigurableGetCachedBookmarkDetailUseCase()
     let mockGetAnnotations = ConfigurableGetBookmarkAnnotationsUseCase()
     let mockCreateAnnotation = ConfigurableCreateAnnotationUseCase()
+    let mockUpdateAnnotation = ConfigurableUpdateAnnotationUseCase()
     let mockDeleteAnnotation = ConfigurableDeleteAnnotationUseCase()
     let mockLogout = ConfigurableLogoutUseCase()
     let mockOfflineCacheSync = RecordingOfflineCacheSyncUseCase()
@@ -45,6 +47,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeGetServerInfoUseCase() -> PGetServerInfoUseCase { mockGetServerInfo }
     func makeDetectLoginMethodUseCase() -> PDetectLoginMethodUseCase { mockDetectLoginMethod }
     func makeGetCachedArticleUseCase() -> PGetCachedArticleUseCase { mockGetCachedArticle }
+    func makeUpdateCachedHighlightsUseCase() -> PUpdateCachedHighlightsUseCase { mockUpdateCachedHighlights }
     func makeGetCachedBookmarksUseCase() -> PGetCachedBookmarksUseCase { mockGetCachedBookmarks }
     func makeGetCachedBookmarkDetailUseCase() -> PGetCachedBookmarkDetailUseCase { mockGetCachedBookmarkDetail }
     func makeGetBookmarkAnnotationsUseCase() -> PGetBookmarkAnnotationsUseCase { mockGetAnnotations }
@@ -70,6 +73,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeOfflineBookmarkSyncUseCase() -> POfflineBookmarkSyncUseCase { mockOfflineBookmarkSync }
     func makeLoadCardLayoutUseCase() -> PLoadCardLayoutUseCase { MockLoadCardLayoutUseCase() }
     func makeSaveCardLayoutUseCase() -> PSaveCardLayoutUseCase { MockSaveCardLayoutUseCase() }
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase { mockUpdateAnnotation }
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase { mockDeleteAnnotation }
     func makeSettingsRepository() -> PSettingsRepository { mockSettingsRepository }
     func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase { mockOfflineCacheSync }

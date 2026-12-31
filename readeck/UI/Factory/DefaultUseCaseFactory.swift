@@ -27,12 +27,14 @@ protocol UseCaseFactory {
     func makeGetServerInfoUseCase() -> PGetServerInfoUseCase
     func makeDetectLoginMethodUseCase() -> PDetectLoginMethodUseCase
     func makeGetBookmarkAnnotationsUseCase() -> PGetBookmarkAnnotationsUseCase
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase
     func makeSettingsRepository() -> PSettingsRepository
     func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase
     func makeNetworkMonitorUseCase() -> PNetworkMonitorUseCase
     func makeGetCachedBookmarksUseCase() -> PGetCachedBookmarksUseCase
     func makeGetCachedArticleUseCase() -> PGetCachedArticleUseCase
+    func makeUpdateCachedHighlightsUseCase() -> PUpdateCachedHighlightsUseCase
     func makeGetCachedBookmarkDetailUseCase() -> PGetCachedBookmarkDetailUseCase
     func makeCreateAnnotationUseCase() -> PCreateAnnotationUseCase
     func makeGetCacheSizeUseCase() -> PGetCacheSizeUseCase
@@ -205,6 +207,10 @@ final class DefaultUseCaseFactory: UseCaseFactory {
         GetBookmarkAnnotationsUseCase(repository: annotationsRepository)
     }
 
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase {
+        UpdateAnnotationUseCase(repository: annotationsRepository)
+    }
+
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase {
         DeleteAnnotationUseCase(repository: annotationsRepository)
     }
@@ -231,6 +237,10 @@ final class DefaultUseCaseFactory: UseCaseFactory {
 
     func makeGetCachedArticleUseCase() -> PGetCachedArticleUseCase {
         GetCachedArticleUseCase(offlineCacheRepository: offlineCacheRepository)
+    }
+
+    func makeUpdateCachedHighlightsUseCase() -> PUpdateCachedHighlightsUseCase {
+        UpdateCachedHighlightsUseCase(offlineCacheRepository: offlineCacheRepository)
     }
 
     func makeGetCachedBookmarkDetailUseCase() -> PGetCachedBookmarkDetailUseCase {
