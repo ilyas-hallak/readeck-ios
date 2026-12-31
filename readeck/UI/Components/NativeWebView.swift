@@ -348,6 +348,7 @@ struct NativeWebView: View {
                 li { margin-bottom: 4px; }
 
                 table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+                \(WideTables.css)
                 th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; }
                 th { font-weight: 600; }
 
@@ -405,6 +406,8 @@ struct NativeWebView: View {
         <body>
             \(cleanedHTML)
             <script>
+                \(WideTables.script)
+
                 function measureHeight() {
                     return Math.max(
                         document.body.scrollHeight || 0,

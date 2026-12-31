@@ -132,6 +132,7 @@ struct WebView: UIViewRepresentable {
                     -webkit-user-select: text;
                     -webkit-touch-callout: default;
                     user-select: text;
+                    overflow-wrap: break-word;
                 }
 
                 body, article, p, li, td, th, blockquote, h1, h2, h3, h4, h5, h6, span, div, a {
@@ -224,6 +225,7 @@ struct WebView: UIViewRepresentable {
                     margin: 16px 0;
                     font-size: var(--base-font-size);
                 }
+                \(WideTables.css)
 
                 th, td {
                     border: 1px solid var(--separator-color);
@@ -328,6 +330,8 @@ struct WebView: UIViewRepresentable {
         <body>
             \(cleanedHTML)
             <script>
+                \(WideTables.script)
+
                 let lastHeight = 0;
                 let heightUpdateTimeout = null;
                 let scrollTimeout = null;
