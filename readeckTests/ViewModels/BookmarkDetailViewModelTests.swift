@@ -591,13 +591,46 @@ struct BookmarkDetailViewModelTests {
         #expect(factory.mockDeleteAnnotation.deletedAnnotationIds.isEmpty)
     }
 
-    @Test("Text of a highlight is found by its ID")
-    func annotationTextLookup() async {
-        let (vm, factory) = createSUT()
-        await createHighlight(on: vm, factory: factory)
+    @Test("A changed highlight shows up in the article and in the list")
+    func annotationWasChanged() async {
+        let (vm, _) = createSUT()
+        var annotation = Annotation.stub(color: "red")
+        vm.annotations = [annotation]
+        vm.articleContent = #"<p><rd-annotation data-annotation-id-value="a" data-annotation-color="red">x</rd-annotation></p>"#
 
-        #expect(vm.annotationText(for: "annotation-1") == "highlighted")
-        #expect(vm.annotationText(for: "missing") == nil)
+        annotation.color = "blue"
+        annotation.note = "Check"
+        vm.annotationWasChanged(annotation)
+
+        #expect(vm.annotations == [annotation])
+        #expect(vm.articleContent.contains(#"data-annotation-color="blue">x"#))
+        #expect(vm.articleContent.contains(#"title="Check""#))
+    }
+
+    @Test("A color changed on the web replaces the one in the cached article")
+    func cachedArticleGetsNewColor() async {
+        let (vm, factory) = createSUT()
+        let cached = #"<p><rd-annotation data-annotation-id-value="a" data-annotation-color="red">x</rd-annotation></p>"#
+        let server = cached.replacingOccurrences(of: "red", with: "blue")
+        factory.mockGetCachedArticle.result = cached
+        factory.mockGetBookmarkArticle.result = .success(server)
+
+        await vm.loadArticleContent(id: "456")
+        await waitUntil { vm.articleContent == server }
+
+        #expect(vm.articleContent == server)
+    }
+
+    @Test("A tapped highlight is loaded when the list is missing")
+    func loadsMissingAnnotation() async {
+        let (vm, factory) = createSUT()
+        factory.mockGetAnnotations.result = .failure(TestError.networkError)
+        #expect(await vm.annotation(id: "a", bookmarkId: "456") == nil)
+        #expect(vm.actionErrorMessage != nil)
+
+        let annotation = Annotation.stub()
+        factory.mockGetAnnotations.result = .success([annotation])
+        #expect(await vm.annotation(id: "a", bookmarkId: "456") == annotation)
     }
 
     @Test("A deletion made in the Annotations sheet also clears the reader's undo action")

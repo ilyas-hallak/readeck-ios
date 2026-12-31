@@ -84,6 +84,10 @@ class TestMockAPI: PAPI {
         fatalError("Not implemented for tests")
     }
 
+    func updateAnnotation(bookmarkId: String, annotationId: String, updateRequest: UpdateAnnotationRequestDto) async throws -> [AnnotationDto] {
+        []
+    }
+
     func deleteAnnotation(bookmarkId: String, annotationId: String) async throws {
         fatalError("Not implemented for tests")
     }

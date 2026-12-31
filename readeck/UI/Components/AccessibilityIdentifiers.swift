@@ -29,6 +29,18 @@ enum AccessibilityID {
         static let archiveMenuItem = "reader.menu.archive"
     }
 
+    enum Annotations {
+        static let editButton = "annotations.editButton"
+    }
+
+    enum HighlightEditor {
+        static let noteField = "highlightEditor.noteField"
+        static let saveButton = "highlightEditor.saveButton"
+        static let closeButton = "highlightEditor.closeButton"
+        static let removeButton = "highlightEditor.removeButton"
+        static func color(_ color: AnnotationColor) -> String { "highlightEditor.color.\(color.rawValue)" }
+    }
+
     enum ShareSheet {
         static func option(_ option: ArticleShareOption) -> String { "shareSheet.option.\(option)" }
     }

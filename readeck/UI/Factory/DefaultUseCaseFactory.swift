@@ -27,6 +27,7 @@ protocol UseCaseFactory {
     func makeGetServerInfoUseCase() -> PGetServerInfoUseCase
     func makeDetectLoginMethodUseCase() -> PDetectLoginMethodUseCase
     func makeGetBookmarkAnnotationsUseCase() -> PGetBookmarkAnnotationsUseCase
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase
     func makeSettingsRepository() -> PSettingsRepository
     func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase
@@ -203,6 +204,10 @@ final class DefaultUseCaseFactory: UseCaseFactory {
 
     func makeGetBookmarkAnnotationsUseCase() -> PGetBookmarkAnnotationsUseCase {
         GetBookmarkAnnotationsUseCase(repository: annotationsRepository)
+    }
+
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase {
+        UpdateAnnotationUseCase(repository: annotationsRepository)
     }
 
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase {

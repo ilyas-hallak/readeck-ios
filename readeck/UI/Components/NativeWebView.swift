@@ -18,7 +18,6 @@ struct NativeWebView: View {
 
     @State private var pageHolder = ReaderWebPageHolder()
     @State private var annotationPollingTask: Task<Void, Never>?
-    @State private var scrollPollingTask: Task<Void, Never>?
     @Environment(\.colorScheme) private var colorScheme
 
     private var webPage: WebPage { pageHolder.page }
@@ -38,16 +37,18 @@ struct NativeWebView: View {
                 pageHolder.decider.openExternally = openExternally
                 loadStyledContent()
                 setupAnnotationMessageHandler()
-                setupScrollToPositionHandler()
             }
             .onChange(of: settings.urlOpener) { _, _ in
                 pageHolder.decider.openExternally = openExternally
             }
-            .onChange(of: htmlContent) { _, _ in
-                loadStyledContent()
+            .onChange(of: htmlContent) { oldHTML, newHTML in
+                updateContent(from: oldHTML, to: newHTML)
             }
             .onChange(of: colorScheme) { _, _ in
                 loadStyledContent()
+            }
+            .onChange(of: selectedAnnotationId) { _, id in
+                scrollToAnnotation(id: id)
             }
             .onChange(of: webPage.isLoading) { _, isLoading in
                 if !isLoading {
@@ -60,9 +61,8 @@ struct NativeWebView: View {
                 }
             }
             .onDisappear {
-                // Cancel polling tasks to prevent memory leaks
+                // Cancel polling to prevent memory leaks
                 annotationPollingTask?.cancel()
-                scrollPollingTask?.cancel()
             }
     }
 
@@ -127,37 +127,39 @@ struct NativeWebView: View {
         }
     }
 
-    private func setupScrollToPositionHandler() {
-        // Cancel any existing polling task
-        scrollPollingTask?.cancel()
+    /// Marks a highlight as selected and reports where it is.
+    private func scrollToAnnotation(id: String?) {
+        guard let id else { return }
 
-        guard let onScrollToPosition else { return }
+        let script = """
+        document.querySelectorAll('rd-annotation.selected').forEach(el => el.classList.remove('selected'));
+        const selected = [...document.querySelectorAll('rd-annotation')]
+            .find(el => el.getAttribute('data-annotation-id-value') === id);
+        if (!selected) return null;
+        selected.classList.add('selected');
+        return selected.getBoundingClientRect().top + window.pageYOffset;
+        """
+        Task {
+            guard let position = try? await webPage.callJavaScript(script, arguments: ["id": id]) as? Double else { return }
+            onScrollToPosition?(position)
+        }
+    }
 
-        // Poll for scroll position messages from JavaScript
-        scrollPollingTask = Task { @MainActor in
-            let page = webPage
+    /// Restyles highlights in place, so a new color or note keeps the reading position.
+    private func updateContent(from oldHTML: String, to newHTML: String) {
+        guard !webPage.isLoading,
+              let styles = AnnotationMarkup.restyledHighlights(from: oldHTML, to: newHTML),
+              let json = AnnotationMarkup.scriptArgument(for: styles) else {
+            loadStyledContent()
+            return
+        }
 
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 100_000_000) // Check every 0.1s
-
-                let script = """
-                return (function() {
-                    if (window.__pendingScrollPosition !== undefined) {
-                        const position = window.__pendingScrollPosition;
-                        window.__pendingScrollPosition = undefined;
-                        return position;
-                    }
-                    return null;
-                })();
-                """
-
-                do {
-                    if let position = try await page.callJavaScript(script) as? Double {
-                        onScrollToPosition(Double(position))
-                    }
-                } catch {
-                    // Silently continue polling
-                }
+        Task {
+            do {
+                _ = try await webPage.callJavaScript(AnnotationMarkup.restyleCall, arguments: ["styles": json])
+                await updateContentHeightWithJS()
+            } catch {
+                loadStyledContent()
             }
         }
     }
@@ -353,51 +355,7 @@ struct NativeWebView: View {
 
                 hr { border: none; height: 1px; background-color: #ccc; margin: 24px 0; }
 
-                /* Annotation Highlighting - for rd-annotation tags */
-                rd-annotation {
-                    display: inline;
-                    border-radius: 3px;
-                    padding: 2px 0;
-                    transition: background-color 0.3s ease, box-shadow 0.3s ease;
-                    -webkit-box-decoration-break: clone;
-                    box-decoration-break: clone;
-                }
-
-                /* Yellow annotations */
-                rd-annotation[data-annotation-color="yellow"] {
-                    background-color: \(AnnotationColor.yellow.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="yellow"].selected {
-                    background-color: \(AnnotationColor.yellow.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.yellow.cssColorWithOpacity(0.6));
-                }
-
-                /* Green annotations */
-                rd-annotation[data-annotation-color="green"] {
-                    background-color: \(AnnotationColor.green.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="green"].selected {
-                    background-color: \(AnnotationColor.green.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.green.cssColorWithOpacity(0.6));
-                }
-
-                /* Blue annotations */
-                rd-annotation[data-annotation-color="blue"] {
-                    background-color: \(AnnotationColor.blue.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="blue"].selected {
-                    background-color: \(AnnotationColor.blue.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.blue.cssColorWithOpacity(0.6));
-                }
-
-                /* Red annotations */
-                rd-annotation[data-annotation-color="red"] {
-                    background-color: \(AnnotationColor.red.cssColor(isDark: isDarkMode));
-                }
-                rd-annotation[data-annotation-color="red"].selected {
-                    background-color: \(AnnotationColor.red.cssColorWithOpacity(0.5));
-                    box-shadow: 0 0 0 2px \(AnnotationColor.red.cssColorWithOpacity(0.6));
-                }
+                \(AnnotationMarkup.highlightCSS)
                 /* Custom user CSS */
                 \(settings.customCSS ?? "")
             </style>
@@ -446,13 +404,10 @@ struct NativeWebView: View {
 
                 scheduleHeightCheck();
 
-                // Scroll to selected annotation
-                \(generateScrollToAnnotationJS())
-
                 // Text Selection and Annotation Overlay
                 \(generateAnnotationOverlayJS(isDarkMode: isDarkMode, textColor: resolvedTextColor))
 
-                \(AnnotationMarkup.tapHandlerScript(report: "id => { window.__pendingAnnotationTap = id; }"))
+                \(AnnotationMarkup.highlightScript(report: "id => { window.__pendingAnnotationTap = id; }"))
             </script>
         </body>
         </html>
@@ -766,44 +721,6 @@ struct NativeWebView: View {
                 hideOverlay();
             }
         })();
-        """
-    }
-
-    private func generateScrollToAnnotationJS() -> String {
-        guard let selectedId = selectedAnnotationId else {
-            return ""
-        }
-
-        return """
-        // Scroll to selected annotation and add selected class
-                function scrollToAnnotation() {
-                    // Remove 'selected' class from all annotations
-                    document.querySelectorAll('rd-annotation.selected').forEach(el => {
-                        el.classList.remove('selected');
-                    });
-
-                    // Find and highlight selected annotation
-                    const selectedElement = document.querySelector('rd-annotation[data-annotation-id-value="\(selectedId)"]');
-                    if (selectedElement) {
-                        selectedElement.classList.add('selected');
-
-                        // Get the element's position relative to the document
-                        const rect = selectedElement.getBoundingClientRect();
-                        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-                        const elementTop = rect.top + scrollTop;
-
-                        // Send position to Swift via polling mechanism
-                        setTimeout(() => {
-                            window.__pendingScrollPosition = elementTop;
-                        }, 100);
-                    }
-                }
-
-                if (document.readyState === 'loading') {
-                    document.addEventListener('DOMContentLoaded', scrollToAnnotation);
-                } else {
-                    setTimeout(scrollToAnnotation, 300);
-                }
         """
     }
 }

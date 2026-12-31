@@ -190,6 +190,42 @@ class ConfigurableCreateAnnotationUseCase: PCreateAnnotationUseCase, @unchecked 
     }
 }
 
+extension Annotation {
+    static func stub(id: String = "a", color: String = "yellow", note: String = "") -> Annotation {
+        Annotation(
+            id: id,
+            text: "text",
+            created: "",
+            startOffset: 0,
+            endOffset: 4,
+            startSelector: "p",
+            endSelector: "p",
+            color: color,
+            note: note
+        )
+    }
+}
+
+class ConfigurableUpdateAnnotationUseCase: PUpdateAnnotationUseCase, @unchecked Sendable {
+    /// Applies the change to the annotation unless a test sets a result.
+    var result: Result<Annotation, Error>?
+    /// Runs while the request is on its way.
+    var whileSaving: (@MainActor () -> Void)?
+    private(set) var calls: [(annotation: Annotation, change: AnnotationChange)] = []
+
+    func execute(bookmarkId: String, annotation: Annotation, change: AnnotationChange) async throws -> Annotation {
+        calls.append((annotation, change))
+        await whileSaving?()
+        if let result { return try result.get() }
+        var updated = annotation
+        switch change {
+        case .color(let color): updated.color = color
+        case .note(let note): updated.note = note
+        }
+        return updated
+    }
+}
+
 class ConfigurableDeleteAnnotationUseCase: PDeleteAnnotationUseCase, @unchecked Sendable {
     var result: Result<Void, Error> = .success(())
     private(set) var deletedAnnotationIds: [String] = []

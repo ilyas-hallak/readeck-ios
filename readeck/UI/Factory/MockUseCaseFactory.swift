@@ -127,6 +127,10 @@ final class MockUseCaseFactory: UseCaseFactory {
         MockGetBookmarkAnnotationsUseCase()
     }
 
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase {
+        MockUpdateAnnotationUseCase()
+    }
+
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase {
         MockDeleteAnnotationUseCase()
     }
@@ -385,6 +389,12 @@ final class MockGetBookmarkAnnotationsUseCase: PGetBookmarkAnnotationsUseCase {
         [
             .init(id: "1", text: "bla", created: "", startOffset: 0, endOffset: 1, startSelector: "", endSelector: "")
         ]
+    }
+}
+
+final class MockUpdateAnnotationUseCase: PUpdateAnnotationUseCase {
+    func execute(bookmarkId: String, annotation: Annotation, change: AnnotationChange) async throws -> Annotation {
+        annotation
     }
 }
 

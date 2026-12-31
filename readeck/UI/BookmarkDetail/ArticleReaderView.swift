@@ -13,7 +13,7 @@ struct ArticleReaderView: View {
     @State private var webViewHeight: Double = 300
     @State private var showingLabelsSheet = false
     @State private var showingAnnotationsSheet = false
-    @State private var highlightToRemove: String?
+    @State private var highlightToEdit: Annotation?
     @State private var progressModel = ReadingProgressModel()
     @State private var showFloatingActions = false
     @State private var showJumpToProgressButton = false
@@ -79,12 +79,15 @@ struct ArticleReaderView: View {
                     onAnnotationTap: { annotationId in
                         viewModel.selectedAnnotationId = annotationId
                     },
+                    onAnnotationChanged: { annotation in
+                        viewModel.annotationWasChanged(annotation)
+                    },
                     onAnnotationDeleted: { annotationId in
                         viewModel.annotationWasDeleted(id: annotationId, bookmarkId: bookmarkId)
                     }
                 )
             }
-            .highlightRemovalDialog(annotationId: $highlightToRemove, bookmarkId: bookmarkId, viewModel: viewModel)
+            .readerHighlightEditor(annotation: $highlightToEdit, bookmarkId: bookmarkId, viewModel: viewModel)
             .actionErrorAlert($viewModel.actionErrorMessage)
             .sheet(isPresented: $showingImageViewer) {
                 ImageViewerView(imageUrl: viewModel.bookmarkDetail.imageUrl)
@@ -150,9 +153,6 @@ struct ArticleReaderView: View {
             }
             .onChange(of: viewModel.readProgress) { _, progress in
                 showJumpToProgressButton = progress > 0 && progress < 100
-            }
-            .onChange(of: viewModel.selectedAnnotationId) { _, _ in
-                // Trigger WebView reload when annotation is selected
             }
             .task {
                 await viewModel.loadReader(id: bookmarkId)
@@ -339,9 +339,11 @@ struct ArticleReaderView: View {
 
                 if viewModel.hasAnnotations {
                     Button {
+                        // Lets the list jump to the same highlight again.
+                        viewModel.selectedAnnotationId = nil
                         showingAnnotationsSheet = true
                     } label: {
-                        Label("Annotations".localized, systemImage: "pencil.line")
+                        Label("Highlights".localized, systemImage: "pencil.line")
                     }
                 }
 
@@ -576,7 +578,9 @@ struct ArticleReaderView: View {
                         }
                     },
                     onAnnotationTapped: { annotationId in
-                        highlightToRemove = annotationId
+                        Task {
+                            highlightToEdit = await viewModel.annotation(id: annotationId, bookmarkId: bookmarkId)
+                        }
                     },
                     onScrollToPosition: { position in
                         // Calculate scroll position: add header height and webview offset

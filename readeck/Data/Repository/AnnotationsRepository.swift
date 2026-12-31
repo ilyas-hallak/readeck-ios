@@ -13,18 +13,19 @@ final class AnnotationsRepository: PAnnotationsRepository {
     }
 
     func fetchAnnotations(bookmarkId: String) async throws -> [Annotation] {
-        let annotationDtos = try await api.getBookmarkAnnotations(bookmarkId: bookmarkId)
-        return annotationDtos.map { dto in
-            Annotation(
-                id: dto.id,
-                text: dto.text,
-                created: dto.created,
-                startOffset: dto.startOffset,
-                endOffset: dto.endOffset,
-                startSelector: dto.startSelector,
-                endSelector: dto.endSelector
-            )
+        try await api.getBookmarkAnnotations(bookmarkId: bookmarkId).map { $0.toDomain() }
+    }
+
+    func updateAnnotation(bookmarkId: String, annotationId: String, color: String, note: String?) async throws -> Annotation {
+        let annotations = try await api.updateAnnotation(
+            bookmarkId: bookmarkId,
+            annotationId: annotationId,
+            updateRequest: UpdateAnnotationRequestDto(color: color, note: note)
+        )
+        guard let updated = annotations.first(where: { $0.id == annotationId }) else {
+            throw APIError.invalidResponse
         }
+        return updated.toDomain()
     }
 
     func deleteAnnotation(bookmarkId: String, annotationId: String) async throws {

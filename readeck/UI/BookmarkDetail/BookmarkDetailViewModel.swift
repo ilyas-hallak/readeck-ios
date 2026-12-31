@@ -289,11 +289,11 @@ final class BookmarkDetailViewModel {
         Logger.viewModel.info("   Images in cached HTML: \(base64Count) Base64, \(httpCount) HTTP")
 
         // Refresh from server in background to pick up annotations
-        // that were added or removed since the article was cached
+        // that were added, changed or removed since the article was cached
         Task {
             do {
                 let serverHTML = try await getBookmarkArticleUseCase.execute(id: id)
-                if AnnotationMarkup.annotationIds(in: serverHTML) != AnnotationMarkup.annotationIds(in: cachedHTML) {
+                if AnnotationMarkup.styles(in: serverHTML) != AnnotationMarkup.styles(in: cachedHTML) {
                     Logger.viewModel.info("🔄 Server annotations differ from cache, updating")
                     articleContent = serverHTML
                     processArticleContent()
@@ -570,8 +570,28 @@ final class BookmarkDetailViewModel {
         processArticleContent()
     }
 
-    func annotationText(for annotationId: String) -> String? {
-        annotations.first { $0.id == annotationId }?.text
+    /// Shows a highlight's new color or note in the article.
+    func annotationWasChanged(_ annotation: Annotation) {
+        if let index = annotations.firstIndex(where: { $0.id == annotation.id }) {
+            annotations[index] = annotation
+        }
+        articleContent = AnnotationMarkup.restylingAnnotation(annotation, in: articleContent)
+        processArticleContent()
+    }
+
+    /// The highlight behind a tap. The list is missing when it could not be loaded with the article.
+    func annotation(id: String, bookmarkId: String) async -> Annotation? {
+        if let annotation = annotations.first(where: { $0.id == id }) { return annotation }
+        do {
+            annotations = try await getBookmarkAnnotationsUseCase.execute(bookmarkId: bookmarkId)
+        } catch {
+            Logger.viewModel.error("❌ Failed to load annotations: \(error.localizedDescription)")
+            actionErrorMessage = NSLocalizedString(
+                "Could not load the highlight. Check your connection and try again.",
+                comment: "Annotation load error"
+            )
+        }
+        return annotations.first { $0.id == id }
     }
 
     /// Drops the undo actions of all new highlights, e.g. when the article is closed.

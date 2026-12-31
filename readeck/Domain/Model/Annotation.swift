@@ -8,12 +8,7 @@ struct Annotation: Identifiable, Hashable {
     let endOffset: Int
     let startSelector: String
     let endSelector: String
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.id == rhs.id
-    }
+    /// The server takes any text here, see `AnnotationColor` for the ones the app offers.
+    var color = ""
+    var note = ""
 }

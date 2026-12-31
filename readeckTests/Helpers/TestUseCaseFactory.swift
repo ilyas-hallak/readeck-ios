@@ -19,6 +19,7 @@ class TestUseCaseFactory: UseCaseFactory {
     let mockGetCachedBookmarkDetail = ConfigurableGetCachedBookmarkDetailUseCase()
     let mockGetAnnotations = ConfigurableGetBookmarkAnnotationsUseCase()
     let mockCreateAnnotation = ConfigurableCreateAnnotationUseCase()
+    let mockUpdateAnnotation = ConfigurableUpdateAnnotationUseCase()
     let mockDeleteAnnotation = ConfigurableDeleteAnnotationUseCase()
     let mockLogout = ConfigurableLogoutUseCase()
     let mockOfflineCacheSync = RecordingOfflineCacheSyncUseCase()
@@ -70,6 +71,7 @@ class TestUseCaseFactory: UseCaseFactory {
     func makeOfflineBookmarkSyncUseCase() -> POfflineBookmarkSyncUseCase { mockOfflineBookmarkSync }
     func makeLoadCardLayoutUseCase() -> PLoadCardLayoutUseCase { MockLoadCardLayoutUseCase() }
     func makeSaveCardLayoutUseCase() -> PSaveCardLayoutUseCase { MockSaveCardLayoutUseCase() }
+    func makeUpdateAnnotationUseCase() -> PUpdateAnnotationUseCase { mockUpdateAnnotation }
     func makeDeleteAnnotationUseCase() -> PDeleteAnnotationUseCase { mockDeleteAnnotation }
     func makeSettingsRepository() -> PSettingsRepository { mockSettingsRepository }
     func makeOfflineCacheSyncUseCase() -> POfflineCacheSyncUseCase { mockOfflineCacheSync }

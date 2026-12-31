@@ -21,6 +21,7 @@ protocol PAPI: Sendable {
     func getBookmarkLabels() async throws -> [BookmarkLabelDto]
     func getBookmarkAnnotations(bookmarkId: String) async throws -> [AnnotationDto]
     func createAnnotation(bookmarkId: String, color: String, startOffset: Int, endOffset: Int, startSelector: String, endSelector: String) async throws -> AnnotationDto
+    func updateAnnotation(bookmarkId: String, annotationId: String, updateRequest: UpdateAnnotationRequestDto) async throws -> [AnnotationDto]
     func deleteAnnotation(bookmarkId: String, annotationId: String) async throws
     func getBookmarkShareLink(id: String) async throws -> BookmarkShareLinkDto
     func shareBookmarkByEmail(id: String, request: ShareBookmarkEmailRequestDto) async throws
@@ -158,14 +159,16 @@ final class API: PAPI {
         endpoint: String,
         method: HTTPMethod = .GET,
         body: Data? = nil,
+        cachePolicy: URLRequest.CachePolicy = .useProtocolCachePolicy,
         responseType: T.Type
     ) async throws -> T {
-        let request = try await buildRequest(
+        var request = try await buildRequest(
             url: endpoint,
             method: method,
             body: body,
             useBaseURL: true
         )
+        request.cachePolicy = cachePolicy
 
         let (data, response) = try await session.data(for: request)
 
@@ -706,6 +709,8 @@ final class API: PAPI {
 
         let result = try await makeJSONRequest(
             endpoint: endpoint,
+            // The server sends no max-age, so iOS would guess one and hide edits from the web.
+            cachePolicy: .reloadIgnoringLocalCacheData,
             responseType: [AnnotationDto].self
         )
 
@@ -737,6 +742,21 @@ final class API: PAPI {
 
         logger.info("Successfully created annotation for bookmark: \(bookmarkId)")
         return result
+    }
+
+    func updateAnnotation(bookmarkId: String, annotationId: String, updateRequest: UpdateAnnotationRequestDto) async throws -> [AnnotationDto] {
+        let endpoint = "/api/bookmarks/\(bookmarkId)/annotations/\(annotationId)"
+        logger.logNetworkRequest(method: "PATCH", url: await self.baseURL + endpoint)
+
+        let response = try await makeJSONRequest(
+            endpoint: endpoint,
+            method: .PATCH,
+            body: JSONEncoder().encode(updateRequest),
+            responseType: UpdateAnnotationResponseDto.self
+        )
+
+        logger.info("Successfully updated annotation: \(annotationId)")
+        return response.annotations
     }
 
     func deleteAnnotation(bookmarkId: String, annotationId: String) async throws {

@@ -37,4 +37,18 @@ struct AnnotationsListViewModelTests {
         #expect(callbackInvoked == false)
         #expect(vm.errorMessage != nil)
     }
+
+    @Test("A changed highlight updates the list and is passed on to the reader")
+    func changedAnnotation() {
+        let (vm, _) = createSUT()
+        vm.annotations = [.stub(id: "a"), .stub(id: "b")]
+        var passedOn: Annotation?
+        vm.onAnnotationChanged = { passedOn = $0 }
+        let changed = Annotation.stub(id: "b", color: "blue", note: "Check")
+
+        vm.annotationWasChanged(changed)
+
+        #expect(vm.annotations == [.stub(id: "a"), changed])
+        #expect(passedOn == changed)
+    }
 }

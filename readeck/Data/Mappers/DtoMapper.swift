@@ -7,6 +7,16 @@
 
 extension AnnotationDto {
     func toDomain() -> Annotation {
-        Annotation(id: id, text: text, created: created, startOffset: startOffset, endOffset: endOffset, startSelector: startSelector, endSelector: endSelector)
+        Annotation(
+            id: id,
+            text: text,
+            created: created,
+            startOffset: startOffset,
+            endOffset: endOffset,
+            startSelector: startSelector,
+            endSelector: endSelector,
+            color: color ?? "",
+            note: note ?? ""
+        )
     }
 }

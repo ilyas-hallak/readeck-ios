@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import readeck
 
@@ -13,7 +14,9 @@ struct AnnotationMapperTests {
             startOffset: 120,
             endOffset: 167,
             startSelector: "p[3]",
-            endSelector: "p[3]"
+            endSelector: "p[3]",
+            color: "blue",
+            note: "Check this"
         )
 
         let annotation = dto.toDomain()
@@ -25,5 +28,17 @@ struct AnnotationMapperTests {
         #expect(annotation.endOffset == 167)
         #expect(annotation.startSelector == "p[3]")
         #expect(annotation.endSelector == "p[3]")
+        #expect(annotation.color == "blue")
+        #expect(annotation.note == "Check this")
+    }
+
+    @Test("Reads highlights of servers that do not know notes")
+    func annotationWithoutNote() throws {
+        let json = #"{"id":"a","text":"t","created":"","start_offset":0,"end_offset":1,"start_selector":"p","end_selector":"p","color":"none"}"#
+
+        let annotation = try JSONDecoder().decode(AnnotationDto.self, from: Data(json.utf8)).toDomain()
+
+        #expect(annotation.color == "none")
+        #expect(annotation.note.isEmpty)
     }
 }
