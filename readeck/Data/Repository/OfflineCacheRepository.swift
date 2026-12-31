@@ -71,11 +71,6 @@ final class OfflineCacheRepository: POfflineCacheRepository {
             do {
                 let results = try context.fetch(fetchRequest)
                 guard let entity = results.first else { return nil }
-                // Update last access date
-                entity.lastAccessDate = Date()
-                if context.hasChanges {
-                    try context.save()
-                }
                 logger.debug("Retrieved cached article for bookmark \(id)")
                 return entity.htmlContent
             } catch {
