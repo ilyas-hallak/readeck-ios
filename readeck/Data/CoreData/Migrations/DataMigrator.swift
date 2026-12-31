@@ -9,7 +9,8 @@ import Foundation
 final class DataMigrator {
     /// The registry. Append new migrations at the end, never reorder or rename existing ids.
     static let allMigrations: [DataMigration] = [
-        ResetAccidentalHorizontalMargin()
+        ResetAccidentalHorizontalMargin(),
+        RemoveSignedOutAccountData()
     ]
 
     private static let completedMigrationsKey = "completedDataMigrations"
