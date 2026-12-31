@@ -9,7 +9,12 @@ enum EditBookmarkTextsError: Error, Equatable {
 
 protocol PEditBookmarkTextsUseCase: Sendable {
     /// Saves the fields that differ between `original` and `edited`, and returns the texts now on the server.
-    func execute(bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts) async throws -> BookmarkTexts
+    /// `attempts` are texts sent before without an answer. Finding one of them on the server is no conflict.
+    func execute(
+        bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts, attempts: [BookmarkTexts]
+    ) async throws -> BookmarkTexts
+    /// Returns the texts now on the server.
+    func currentTexts(bookmarkId: String) async throws -> BookmarkTexts
 }
 
 final class EditBookmarkTextsUseCase: PEditBookmarkTextsUseCase {
@@ -21,13 +26,18 @@ final class EditBookmarkTextsUseCase: PEditBookmarkTextsUseCase {
         self.offlineCacheRepository = offlineCacheRepository
     }
 
-    func execute(bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts) async throws -> BookmarkTexts {
+    func execute(
+        bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts, attempts: [BookmarkTexts]
+    ) async throws -> BookmarkTexts {
         // The server does not check for conflicts, the last writer wins.
         let server = try await repository.fetchBookmark(id: bookmarkId).texts.normalized
-        let changes = BookmarkTexts.Field.allCases.filter {
-            edited[$0] != original[$0] && edited[$0] != server[$0]
+        let savedBefore = BookmarkTexts.Field.allCases.filter { field in
+            attempts.contains { $0[field] != original[field] && server.matches($0, in: field) }
         }
-        let fieldsToSend = changes.filter { server.matches(original, in: $0) }
+        let changes = BookmarkTexts.Field.allCases.filter {
+            edited[$0] != server[$0] && (edited[$0] != original[$0] || savedBefore.contains($0))
+        }
+        let fieldsToSend = changes.filter { server.matches(original, in: $0) || savedBefore.contains($0) }
         // A field that already matches the edited text was saved by an earlier, interrupted try.
         let conflicts = changes.filter { !fieldsToSend.contains($0) && !server.matches(edited, in: $0) }
         guard conflicts.isEmpty else {
@@ -42,6 +52,12 @@ final class EditBookmarkTextsUseCase: PEditBookmarkTextsUseCase {
         let missing = fieldsToSend.filter { saved[$0] == nil }
         guard missing.isEmpty else { throw EditBookmarkTextsError.notSaved(result, fields: missing) }
         return result
+    }
+
+    func currentTexts(bookmarkId: String) async throws -> BookmarkTexts {
+        let server = try await repository.fetchBookmark(id: bookmarkId).texts.normalized
+        await offlineCacheRepository.updateCachedTexts(server, bookmarkId: bookmarkId)
+        return server
     }
 
     private func save(

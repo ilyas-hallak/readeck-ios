@@ -88,12 +88,17 @@ class ConfigurableDeleteBookmarkUseCase: PDeleteBookmarkUseCase, @unchecked Send
 class ConfigurableEditBookmarkTextsUseCase: PEditBookmarkTextsUseCase, @unchecked Sendable {
     /// Saves everything unless a test sets a result.
     var result: Result<BookmarkTexts, Error>?
-    private(set) var calls: [(original: BookmarkTexts, edited: BookmarkTexts)] = []
+    var current: Result<BookmarkTexts, Error> = .failure(URLError(.timedOut))
+    private(set) var calls: [(original: BookmarkTexts, edited: BookmarkTexts, attempts: [BookmarkTexts])] = []
 
-    func execute(bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts) async throws -> BookmarkTexts {
-        calls.append((original, edited))
+    func execute(
+        bookmarkId: String, original: BookmarkTexts, edited: BookmarkTexts, attempts: [BookmarkTexts]
+    ) async throws -> BookmarkTexts {
+        calls.append((original, edited, attempts))
         return try result?.get() ?? edited
     }
+
+    func currentTexts(bookmarkId: String) async throws -> BookmarkTexts { try current.get() }
 }
 
 class ConfigurableSearchBookmarksUseCase: PSearchBookmarksUseCase, @unchecked Sendable {

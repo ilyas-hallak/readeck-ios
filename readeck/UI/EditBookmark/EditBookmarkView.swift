@@ -20,6 +20,9 @@ struct EditBookmarkView: View {
         }
         .interactiveDismissDisabled(viewModel.hasChanges || viewModel.isSaving)
         .task { await viewModel.load() }
+        .onDisappear {
+            Task { await viewModel.announceUnansweredSave() }
+        }
         .actionErrorAlert($viewModel.errorMessage)
         .alert("Discard your changes?".localized, isPresented: $isConfirmingDiscard) {
             Button("Keep Editing".localized, role: .cancel) {}

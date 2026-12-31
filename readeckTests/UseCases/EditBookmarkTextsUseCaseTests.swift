@@ -10,7 +10,8 @@ struct EditBookmarkTextsUseCaseTests {
     private func save(
         _ edited: BookmarkTexts,
         original: BookmarkTexts? = nil,
-        serverHas serverTexts: BookmarkTexts? = nil
+        serverHas serverTexts: BookmarkTexts? = nil,
+        attempts: [BookmarkTexts] = []
     ) async throws -> BookmarkTexts {
         var detail = BookmarkDetail.empty
         detail.texts = serverTexts ?? self.original
@@ -19,7 +20,9 @@ struct EditBookmarkTextsUseCaseTests {
             repository: server,
             offlineCacheRepository: OfflineCacheRepository(coreDataManager: .inMemory())
         )
-        return try await sut.execute(bookmarkId: "bm1", original: original ?? self.original, edited: edited)
+        return try await sut.execute(
+            bookmarkId: "bm1", original: original ?? self.original, edited: edited, attempts: attempts
+        )
     }
 
     @Test("Sends only the changed field")
@@ -43,6 +46,31 @@ struct EditBookmarkTextsUseCaseTests {
             _ = try await save(edited, serverHas: serverTexts)
         }
         #expect(server.textChanges.isEmpty)
+    }
+
+    @Test("The user's own text from an unanswered save is no conflict", arguments: ["Longer", "Title"])
+    func ownAttemptIsNoConflict(title: String) async throws {
+        var sent = original
+        sent.title = "Long"
+        var edited = original
+        edited.title = title
+
+        #expect(try await save(edited, serverHas: sent, attempts: [sent]) == edited)
+        #expect(server.textChanges == [[.title: title]])
+    }
+
+    @Test("Somebody else's text is still a conflict after an unanswered save")
+    func foreignTextAfterAttempt() async {
+        var sent = original
+        sent.title = "Long"
+        var edited = original
+        edited.title = "Longer"
+        var theirs = original
+        theirs.title = "Theirs"
+
+        await #expect(throws: EditBookmarkTextsError.changedOnServer(theirs, fields: [.title])) {
+            _ = try await save(edited, serverHas: theirs, attempts: [sent])
+        }
     }
 
     @Test("Changes elsewhere in other fields are kept and do not ask")

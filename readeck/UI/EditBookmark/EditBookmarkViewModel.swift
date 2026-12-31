@@ -34,6 +34,8 @@ final class EditBookmarkViewModel {
 
     /// The texts on the server when the editor was opened.
     private var original = BookmarkTexts()
+    /// Texts sent without an answer. The server may have saved them anyway.
+    private var attempts: [BookmarkTexts] = []
 
     var draft = BookmarkTexts()
     var errorMessage: String?
@@ -46,7 +48,7 @@ final class EditBookmarkViewModel {
     var hasChanges: Bool { draft.normalized != original }
     var titleLength: Int { draft.normalized.title.unicodeScalars.count }
     var isTitleTooLong: Bool { titleLength > Self.titleLimit }
-    var canSave: Bool { hasChanges && isTitleValid && !isSaving }
+    var canSave: Bool { (hasChanges || !attempts.isEmpty) && isTitleValid && !isSaving }
 
     /// Bookmarks the server could not fetch have no title. That must not block the other fields.
     private var isTitleValid: Bool {
@@ -85,25 +87,50 @@ final class EditBookmarkViewModel {
         isSaving = true
         defer { isSaving = false }
 
+        let edited = draft.normalized
         do {
             let texts = try await editBookmarkTextsUseCase.execute(
-                bookmarkId: bookmarkId, original: original, edited: draft.normalized
+                bookmarkId: bookmarkId, original: original, edited: edited, attempts: attempts
             )
+            attempts = []
             announce(texts)
             return true
         } catch EditBookmarkTextsError.changedOnServer(let server, let fields) {
             announce(server)
             conflict = Conflict(original: original, server: server, fields: fields)
+            adoptSavedFields(from: server, edited: edited)
         } catch EditBookmarkTextsError.notSaved(let server, _) {
             announce(server)
+            adoptSavedFields(from: server, edited: edited)
             errorMessage = "The server did not save all changes.".localized
         } catch {
+            attempts.append(edited)
             // The user stopped it, the text stays in the editor.
             guard !Task.isCancelled else { return false }
             Logger.viewModel.error("❌ Failed to save bookmark texts: \(error.localizedDescription)")
             errorMessage = Self.message(for: error)
         }
         return false
+    }
+
+    /// Call when the editor closes. If the last save got no answer, the open screens
+    /// still need to learn what the server has.
+    func announceUnansweredSave() async {
+        guard !attempts.isEmpty else { return }
+        attempts = []
+        guard let texts = try? await editBookmarkTextsUseCase.currentTexts(bookmarkId: bookmarkId) else { return }
+        announce(texts)
+    }
+
+    /// The server's texts are known again. What it saved for the user is no longer a change.
+    private func adoptSavedFields(from server: BookmarkTexts, edited: BookmarkTexts) {
+        for field in BookmarkTexts.Field.allCases {
+            let isSaved = (attempts + [edited]).contains {
+                $0[field] != original[field] && server.matches($0, in: field)
+            }
+            if isSaved { original[field] = server[field] }
+        }
+        attempts = []
     }
 
     /// Tells open lists and readers what the server has now.

@@ -167,6 +167,57 @@ struct EditBookmarkViewModelTests {
         #expect(sut.canSave)
     }
 
+    @Test("Saving again after an unanswered save passes on what was sent, also when typed back")
+    func remembersUnansweredSave() async throws {
+        let sut = await makeLoadedSUT()
+        sut.draft.title = "Long"
+        factory.mockEditBookmarkTexts.result = .failure(URLError(.timedOut))
+        #expect(await !sut.save())
+
+        sut.draft.title = original.title
+        #expect(sut.canSave)
+        factory.mockEditBookmarkTexts.result = nil
+        #expect(await sut.save())
+        #expect(factory.mockEditBookmarkTexts.calls.last?.attempts.map(\.title) == ["Long"])
+    }
+
+    @Test("A partly failed save counts the saved fields as saved")
+    func partlySavedFieldIsNoConflict() async {
+        let sut = await makeLoadedSUT()
+        sut.draft.title = "Mine"
+        sut.draft.note = "My note"
+        let server = BookmarkTexts(title: "Mine", description: "Theirs", note: "Note")
+        factory.mockEditBookmarkTexts.result = .failure(EditBookmarkTextsError.notSaved(server, fields: [.note]))
+        #expect(await !sut.save())
+
+        _ = await sut.save()
+
+        let expected = BookmarkTexts(title: "Mine", description: "Description", note: "Note")
+        #expect(factory.mockEditBookmarkTexts.calls.last?.original == expected)
+    }
+
+    @Test("Closing after an unanswered save tells the open screens what the server has", .timeLimit(.minutes(1)))
+    func closingAfterUnansweredSave() async {
+        var announced: [BookmarkTexts] = []
+        let observer = NotificationCenter.default.publisher(for: .bookmarkTextsChanged)
+            .compactMap { $0.object as? BookmarkTextsChange }
+            .filter { $0.bookmarkId == "bm1" }
+            .sink { announced.append($0.texts) }
+        defer { observer.cancel() }
+        let sut = await makeLoadedSUT()
+        sut.draft.title = "Mine"
+        let server = sut.draft
+        factory.mockEditBookmarkTexts.current = .success(server)
+
+        await sut.announceUnansweredSave()
+        #expect(announced.isEmpty, "Nothing was sent yet")
+
+        factory.mockEditBookmarkTexts.result = .failure(URLError(.cancelled))
+        _ = await sut.save()
+        await sut.announceUnansweredSave()
+        #expect(announced == [server])
+    }
+
     @Test("The conflict shows where the server's text was changed")
     func excerptAroundChange() {
         let start = String(repeating: "a", count: 500)
