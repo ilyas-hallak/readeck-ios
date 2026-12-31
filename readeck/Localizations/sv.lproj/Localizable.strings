@@ -163,6 +163,8 @@
 "This is how your bookmark descriptions and article text will appear in the app. The quick brown fox jumps over the lazy dog." = "Så här kommer dina bokmärkesbeskrivningar och artikeltexter att se ut i appen. The quick brown fox jumps over the lazy dog.";
 "Try Again" = "Försök igen";
 "Unable to load bookmarks" = "Kunde inte ladda bokmärken";
+"Can't reach your server" = "Det går inte att nå din server";
+"Check your connection and whether your server is running." = "Kontrollera anslutningen och att servern är igång.";
 "Unarchive" = "Avarkivera";
 "Unarchive Bookmark" = "Avarkivera bokmärke";
 "URL in clipboard:" = "URL i urklipp:";

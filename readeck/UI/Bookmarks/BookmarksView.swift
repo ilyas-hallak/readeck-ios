@@ -187,7 +187,8 @@ struct BookmarksView: View {
     // MARK: - Computed Properties
 
     private var shouldShowCenteredState: Bool {
-        let isEmpty = viewModel.bookmarks?.bookmarks.isEmpty == true
+        // Nothing was loaded at all when the first request fails.
+        let isEmpty = viewModel.bookmarks?.bookmarks.isEmpty != false
         let hasError = viewModel.errorMessage != nil
         let isOfflineNonUnread = !appSettings.isNetworkConnected && state != .unread
 
@@ -298,11 +299,11 @@ struct BookmarksView: View {
                 .foregroundColor(.orange)
 
             VStack(spacing: 8) {
-                Text(viewModel.isNetworkError ? "No internet connection" : "Unable to load bookmarks")
+                Text(viewModel.isNetworkError ? "Can't reach your server".localized : "Unable to load bookmarks".localized)
                     .font(.headline)
                     .foregroundColor(.primary)
 
-                Text(viewModel.isNetworkError ? "Please check your internet connection and try again" : message)
+                Text(viewModel.isNetworkError ? "Check your connection and whether your server is running.".localized : message)
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)

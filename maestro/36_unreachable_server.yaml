@@ -1,0 +1,30 @@
+appId: de.ilyashallak.readeck
+tags:
+  - full
+---
+# Starts with a server that does not answer and nothing saved on the device.
+# The list has to say so and offer another try instead of staying empty.
+- launchApp:
+    clearState: true
+    arguments:
+      e2eEndpoint: "http://localhost:9"
+      e2eOAuthAccessToken: "none"
+      e2eOAuthClientId: "none"
+      AppleLanguages: "(en)"
+      AppleLocale: "en_US"
+- runFlow:
+    when:
+      visible:
+        id: "releaseNotes.doneButton"
+    commands:
+      - tapOn:
+          id: "releaseNotes.doneButton"
+- extendedWaitUntil:
+    visible: "Try Again"
+    timeout: 45000
+- assertVisible: "Can't reach your server"
+- takeScreenshot: unreachable_server
+- tapOn: "Try Again"
+- extendedWaitUntil:
+    visible: "Try Again"
+    timeout: 45000

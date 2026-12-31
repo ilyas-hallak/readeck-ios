@@ -161,6 +161,8 @@ final class BookmarksViewModel {
         let tag = currentTag
 
         isLoading = true
+        // Without any list yet, another try is a first load again.
+        if bookmarks == nil { isInitialLoading = true }
         errorMessage = nil
         offset = 0
         hasMoreData = true
@@ -483,6 +485,9 @@ final class BookmarksViewModel {
     }
 
     private func handleError(_ error: Error, context: String) {
+        // The view went away and took its request with it, nothing failed.
+        guard !Task.isCancelled else { return }
+
         logger.error("Failed to \(context): \(error.localizedDescription)")
 
         // Handle APIError cases
