@@ -54,13 +54,14 @@ final class ServerInfoRepository: PServerInfoRepository {
 
     func getServerInfo(endpoint: String? = nil) async throws -> ServerInfo {
         // Check cache first (only if no custom endpoint provided)
-        if endpoint == nil, let cached = getCachedServerInfo() {
+        // An unreachable server left no info behind, so it is asked again.
+        if endpoint == nil, let cached = getCachedServerInfo(), cached.isReachable {
             logger.debug("Server info from cache")
             return cached
         }
 
         // Check rate limiting (only if no custom endpoint provided)
-        if endpoint == nil, isRateLimited(), let cached = cache.withLock({ $0.serverInfo }) {
+        if endpoint == nil, isRateLimited(), let cached = cache.withLock({ $0.serverInfo }), cached.isReachable {
             logger.debug("Server info check rate limited, using cached value")
             return cached
         }
