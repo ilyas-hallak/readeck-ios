@@ -150,7 +150,7 @@ struct CoreDataTagManagementView: View {
         if !tagEntities.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(searchText.wrappedValue.isEmpty ? (availableLabelsTitle ?? "Available labels") : "Search results")
+                    Text(searchText.wrappedValue.isEmpty ? (availableLabelsTitle ?? "Available labels".localized) : "Search results".localized)
                         .font(.subheadline)
                         .fontWeight(.medium)
                     if !searchText.wrappedValue.isEmpty {

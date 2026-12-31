@@ -128,8 +128,17 @@ class ConfigurableCheckServerReachabilityUseCase: PCheckServerReachabilityUseCas
 
 class ConfigurableCreateBookmarkUseCase: PCreateBookmarkUseCase, @unchecked Sendable {
     var result: Result<String, Error> = .success("new-bookmark-id")
+    /// Errors for single URLs, all others answer with `result`.
+    var errorsByURL: [String: Error] = [:]
+    var onExecute: (@MainActor () -> Void)?
+    private(set) var requests: [CreateBookmarkRequest] = []
 
-    func execute(createRequest: CreateBookmarkRequest) async throws -> String { try result.get() }
+    func execute(createRequest: CreateBookmarkRequest) async throws -> String {
+        requests.append(createRequest)
+        await onExecute?()
+        if let error = errorsByURL[createRequest.url] { throw error }
+        return try result.get()
+    }
     func createFromURL(_ url: String) async throws -> String { try result.get() }
     func createFromURLWithTitle(_ url: String, title: String) async throws -> String { try result.get() }
     func createFromURLWithLabels(_ url: String, labels: [String]) async throws -> String { try result.get() }
