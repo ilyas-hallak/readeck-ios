@@ -18,7 +18,11 @@ import Foundation
 @MainActor
 @Observable
 final class AppSettings {
-    var settings: Settings?
+    var settings: Settings? {
+        didSet { isLoaded = true }
+    }
+    /// Turns true after the first load, also when nothing was saved yet.
+    private(set) var isLoaded = false
     var isNetworkConnected = true
     var isForcedOffline = false
     var isServerBackOnline = false
@@ -65,5 +69,6 @@ final class AppSettings {
 
     init(settings: Settings? = nil) {
         self.settings = settings
+        isLoaded = settings != nil
     }
 }

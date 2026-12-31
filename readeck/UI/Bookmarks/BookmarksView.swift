@@ -122,7 +122,10 @@ struct BookmarksView: View {
         ) {
             AddBookmarkView(prefilledURL: shareURL, prefilledTitle: shareTitle)
         }
-        .task {
+        .task(id: appSettings.isLoaded) {
+            // The saved sorting is only known once the settings are loaded.
+            guard appSettings.isLoaded else { return }
+
             // Set appSettings reference
             viewModel.appSettings = appSettings
 
