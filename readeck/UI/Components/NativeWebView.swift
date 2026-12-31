@@ -9,7 +9,7 @@ import WebKit
 struct NativeWebView: View {
     let htmlContent: String
     let settings: Settings
-    let onHeightChange: (Double) -> Void
+    let onHeightChange: (Double, ContentHeightState) -> Void
     var onScroll: ((Double) -> Void)?
     var selectedAnnotationId: String?
     var onAnnotationCreated: ((String, String, Int, Int, String, String) -> Void)?
@@ -19,6 +19,7 @@ struct NativeWebView: View {
     @State private var pageHolder = ReaderWebPageHolder()
     @State private var annotationPollingTask: Task<Void, Never>?
     @State private var scrollPollingTask: Task<Void, Never>?
+    @State private var heightTask: Task<Void, Never>?
     @Environment(\.colorScheme) private var colorScheme
 
     private var webPage: WebPage { pageHolder.page }
@@ -52,17 +53,14 @@ struct NativeWebView: View {
             .onChange(of: webPage.isLoading) { _, isLoading in
                 if !isLoading {
                     // Update height when content finishes loading
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                        Task {
-                            await updateContentHeightWithJS()
-                        }
-                    }
+                    measureContentHeight(after: 0.2)
                 }
             }
             .onDisappear {
                 // Cancel polling tasks to prevent memory leaks
                 annotationPollingTask?.cancel()
                 scrollPollingTask?.cancel()
+                heightTask?.cancel()
             }
     }
 
@@ -162,52 +160,62 @@ struct NativeWebView: View {
         }
     }
 
+    private func measureContentHeight(after delay: Double) {
+        heightTask?.cancel()
+        heightTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            await updateContentHeightWithJS()
+        }
+    }
+
     private func updateContentHeightWithJS() async {
         var lastHeight: Double = 0
+        var lastState = ContentHeightState.estimated
 
-        // Similar strategy to WebView: multiple attempts with increasing delays
-        let delays = [0.1, 0.2, 0.5, 1.0, 1.5, 2.0] // 6 attempts like WebView
+        // The later attempts are for images that take their time.
+        let delays = [0.1, 0.2, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0, 10.0, 15.0, 20.0]
+        let attemptsBeforeFallback = 6
 
         for (index, delay) in delays.enumerated() {
             let attempt = index + 1
-            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
 
-            do {
-                // Empty until the whole article is there: the blank page shown before and a
-                // half loaded article have a height as well.
-                let result = try await webPage.callJavaScript("""
-                return window.getContentHeight && document.readyState !== 'loading' ? document.body.scrollHeight : null
-                """)
-
-                if let height = result as? Double, height > 0 {
-                    let cgHeight = Double(height)
-
-                    // Update height if it's significantly different (> 5px like WebView)
-                    if lastHeight == 0 || abs(cgHeight - lastHeight) > 5 {
-                        Logger.ui.debug("NativeWebView - JavaScript height updated: \(height)px on attempt \(attempt)")
-                        DispatchQueue.main.async {
-                            self.onHeightChange(cgHeight)
-                        }
-                        lastHeight = cgHeight
-                    }
-
-                    // If height seems stable (no change in last 2 attempts), we can exit early
-                    if attempt >= 2 && lastHeight > 0 {
-                        Logger.ui.debug("NativeWebView - Height stabilized at \(lastHeight)px after \(attempt) attempts")
-                        return
-                    }
+            if let (height, state) = await measuredHeight() {
+                if abs(height - lastHeight) > 5 || state != lastState {
+                    Logger.ui.debug("NativeWebView - JavaScript height updated: \(height)px on attempt \(attempt)")
+                    onHeightChange(height, state)
+                    lastHeight = height
+                    lastState = state
                 }
-            } catch {
-                Logger.ui.warning("NativeWebView - JavaScript attempt \(attempt) failed: \(error)")
+
+                if attempt >= 2, state == .settled {
+                    Logger.ui.debug("NativeWebView - Height stabilized at \(lastHeight)px after \(attempt) attempts")
+                    return
+                }
+            }
+
+            if attempt == attemptsBeforeFallback, lastHeight == 0 {
+                Logger.ui.error("NativeWebView - No valid JavaScript height found, using fallback")
+                updateContentHeightFallback()
             }
         }
+    }
 
-        // If no valid height was found, use fallback
-        if lastHeight == 0 {
-            Logger.ui.error("NativeWebView - No valid JavaScript height found, using fallback")
-            updateContentHeightFallback()
-        } else {
-            Logger.ui.debug("NativeWebView - Final height: \(lastHeight)px")
+    /// Nil until the whole article is there: the blank page shown before and a half loaded
+    /// article have a height as well.
+    private func measuredHeight() async -> (Double, ContentHeightState)? {
+        let script = """
+        if (!window.getContentHeight || document.readyState === 'loading') return null;
+        return { height: document.body.scrollHeight, isSettled: \(ContentHeightState.isSettledScript) };
+        """
+        do {
+            guard let result = try await webPage.callJavaScript(script) as? [String: Any],
+                  let height = result["height"] as? Double, height > 0 else { return nil }
+            return (height, result["isSettled"] as? Bool == true ? .settled : .loading)
+        } catch {
+            Logger.ui.warning("NativeWebView - Measuring the height failed: \(error)")
+            return nil
         }
     }
 
@@ -222,9 +230,7 @@ struct NativeWebView: View {
         let finalHeight = max(400, min(textHeight + 100, 3000))
 
         Logger.ui.warning("NativeWebView - Using fallback height: \(finalHeight)px")
-        DispatchQueue.main.async {
-            self.onHeightChange(finalHeight)
-        }
+        onHeightChange(finalHeight, .estimated)
     }
 
     private func loadStyledContent() {
@@ -465,11 +471,7 @@ struct NativeWebView: View {
         webPage.load(html: styledHTML, baseURL: ReaderWebPageHolder.baseURL)
 
         // Update height after content loads
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            Task {
-                await updateContentHeightWithJS()
-            }
-        }
+        measureContentHeight(after: 0.5)
     }
 
     private func getFontSize(from fontSize: FontSize) -> Int {

@@ -25,14 +25,18 @@ struct ScrollTracker {
     private(set) var accumulatedScrollDown: CGFloat = 0
     private(set) var lastSentProgress: Double = 0
     private(set) var toolbarVisible: Bool = true
-    private(set) var isContentMeasured = false
+    private var isContentMeasured = false
+    private var isContentSettled = false
+    private var isReadBecauseItFits = false
 
     // MARK: - Logic
 
-    /// Call once the article has its real height. Until then the content is as tall as a
-    /// placeholder, which easily fits on the screen and would count as fully read.
-    mutating func contentWasMeasured() {
-        isContentMeasured = true
+    /// Without a measured height the content is as tall as a placeholder, so there is no
+    /// progress at all. While images are loading the end of the article is not known yet,
+    /// so it can't be fully read either.
+    mutating func contentHeightChanged(to state: ContentHeightState) {
+        isContentMeasured = isContentMeasured || state != .estimated
+        isContentSettled = state == .settled
     }
 
     /// Evaluates the last known position again, for when nothing on screen moves.
@@ -59,7 +63,13 @@ struct ScrollTracker {
         }
 
         // Update initial position if content grows (images still loading)
-        initialContentEndPosition = max(initialContentEndPosition, endPosition)
+        if endPosition > initialContentEndPosition {
+            initialContentEndPosition = endPosition
+            if isReadBecauseItFits, endPosition > containerHeight {
+                isReadBecauseItFits = false
+                lastSentProgress = 0
+            }
+        }
 
         let totalScrollableDistance = initialContentEndPosition - containerHeight
 
@@ -67,7 +77,11 @@ struct ScrollTracker {
         guard totalScrollableDistance > 0 else {
             toolbarVisible = true
             previousEndPosition = endPosition
+            guard isContentSettled else {
+                return Result(readingProgress: nil, shouldUpdateProgress: false, isToolbarVisible: true)
+            }
             let reachedEnd = lastSentProgress < 1.0
+            isReadBecauseItFits = isReadBecauseItFits || reachedEnd
             lastSentProgress = 1.0
             return Result(readingProgress: 1.0, shouldUpdateProgress: reachedEnd, isToolbarVisible: true)
         }
@@ -83,6 +97,8 @@ struct ScrollTracker {
 
         if lastSentProgress >= 0.995 {
             progress = max(progress, 1.0)
+        } else if !isContentSettled {
+            progress = min(progress, 0.99)
         }
 
         let progressThreshold = 0.03
