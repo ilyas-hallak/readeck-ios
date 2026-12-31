@@ -282,6 +282,9 @@ struct ArticleReaderView: View {
                 ) {
                     scrollPosition.scrollTo(y: offset)
                 }
+                if scrollTrackerBox.header.isAdjusting {
+                    scrollTrackerBox.tracker.ignoreLastMove()
+                }
                 let result = scrollTrackerBox.tracker.update(endPosition: metrics.endPosition, containerHeight: visibleHeight)
 
                 if let progress = result.readingProgress {

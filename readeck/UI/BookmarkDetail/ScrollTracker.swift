@@ -101,6 +101,13 @@ struct ScrollTracker {
         previousEndPosition = previousEndPosition.map { $0 + shift }
     }
 
+    /// Keeps the toolbar as it is when the reader moved the content itself.
+    mutating func ignoreLastMove() {
+        previousEndPosition = nil
+        accumulatedScrollUp = 0
+        accumulatedScrollDown = 0
+    }
+
     // MARK: - Private
 
     private mutating func updateToolbar(endPosition: CGFloat, scrolled: CGFloat, containerHeight: CGFloat) -> Bool? {
@@ -164,6 +171,8 @@ struct ReaderScrollMetrics: Equatable {
 struct ReaderHeaderTracker {
     private var height: Double?
     private var pendingOffset: Double?
+    /// True while the content moves because of the header, not because the user scrolls.
+    private(set) var isAdjusting = false
 
     /// How much the header grew since the last call.
     mutating func shift(for metrics: ReaderScrollMetrics) -> Double {
@@ -174,12 +183,17 @@ struct ReaderHeaderTracker {
     /// Where to scroll so the text on screen stays in place, or nil if nothing above it changed.
     /// `contentEnd` is the end of the content while scrolled to the top, 0 if not known yet.
     mutating func offset(after shift: Double, metrics: ReaderScrollMetrics, contentEnd: Double) -> Double? {
+        let wasAdjusting = pendingOffset != nil
+        defer { isAdjusting = wasAdjusting || pendingOffset != nil }
+        let scrolled = contentEnd - metrics.endPosition
         guard shift != 0, contentEnd > 0, metrics.headerEnd - shift <= 0 else {
-            pendingOffset = nil
-            return nil
+            // SwiftUI scrolls once per frame, so a second change in it needs one more try.
+            defer { pendingOffset = nil }
+            guard shift == 0, let pendingOffset, abs(pendingOffset - scrolled) > 1 else { return nil }
+            return pendingOffset
         }
         // A second change can come before the first one was scrolled.
-        let offset = (pendingOffset ?? contentEnd - metrics.endPosition) + shift
+        let offset = (pendingOffset ?? scrolled) + shift
         pendingOffset = offset
         return offset
     }

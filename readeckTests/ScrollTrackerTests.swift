@@ -66,6 +66,29 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertEqual(header.offset(after: 100, metrics: first, contentEnd: 5100), 1100)
         let second = ReaderScrollMetrics(endPosition: 4120, headerHeight: 320, headerEnd: -280)
         XCTAssertEqual(header.offset(after: 20, metrics: second, contentEnd: 5120), 1120)
+
+        // Only the first one was scrolled, so the rest follows once.
+        let scrolled = ReaderScrollMetrics(endPosition: 4020, headerHeight: 320, headerEnd: -380)
+        XCTAssertEqual(header.offset(after: 0, metrics: scrolled, contentEnd: 5120), 1120)
+        XCTAssertNil(header.offset(after: 0, metrics: scrolled, contentEnd: 5120))
+    }
+
+    func testKeepingThePlaceLeavesTheToolbarAlone() {
+        var header = ReaderHeaderTracker()
+        var tracker = ScrollTracker()
+        // Scrolled by 1000 and back up a little, then the header grows by 100 and the reader follows.
+        let steps: [(end: CGFloat, height: Double, headerEnd: Double)] = [
+            (8000, 300, 400), (7000, 300, -600), (7200, 300, -400), (7300, 400, -300), (7200, 400, -400)
+        ]
+        for step in steps {
+            let metrics = ReaderScrollMetrics(endPosition: step.end, headerHeight: step.height, headerEnd: step.headerEnd)
+            let shift = header.shift(for: metrics)
+            tracker.headerHeightChanged(by: shift)
+            _ = header.offset(after: shift, metrics: metrics, contentEnd: tracker.initialContentEndPosition)
+            if header.isAdjusting { tracker.ignoreLastMove() }
+            _ = tracker.update(endPosition: step.end, containerHeight: 700)
+        }
+        XCTAssertTrue(tracker.toolbarVisible)
     }
 
     func testVisibleHeaderDoesNotScroll() {

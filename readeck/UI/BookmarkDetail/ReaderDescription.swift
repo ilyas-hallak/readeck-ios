@@ -18,7 +18,7 @@ enum ReaderDescription {
     private static func plainText(_ description: String) -> String {
         description
             .replacingOccurrences(of: tag("br"), with: "\n", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "\\s*" + tag("p|div|li|ul|ol|blockquote|h[1-6]") + "\\s*", with: "\n", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "(\\s*" + tag("p|div|li|ul|ol|blockquote|h[1-6]") + ")+\\s*", with: "\n", options: [.regularExpression, .caseInsensitive])
             .replacingOccurrences(of: tag("a|b|i|u|em|strong|small|span|code|sub|sup|img"), with: "", options: [.regularExpression, .caseInsensitive])
             .decodingEntities
             .trimmingCharacters(in: .whitespacesAndNewlines)
