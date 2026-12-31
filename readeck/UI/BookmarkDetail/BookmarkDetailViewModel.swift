@@ -24,6 +24,7 @@ final class BookmarkDetailViewModel {
     var bookmarkDetail = BookmarkDetail.empty
     /// The description for the header, see `ReaderDescription`.
     private(set) var readerDescription: String?
+    @ObservationIgnored private var readerDescriptionSource: [String]?
     var articleContent = ""
     var articleParagraphs: [String] = []
     var annotations: [Annotation] = []
@@ -162,9 +163,16 @@ final class BookmarkDetailViewModel {
 
     /// Waits for the article, so a description that only repeats its opening never flashes up.
     private func updateReaderDescription() {
-        readerDescription = isLoadingArticle
-            ? nil
-            : ReaderDescription.text(for: bookmarkDetail.description, articleHTML: articleContent)
+        guard !isLoadingArticle else {
+            readerDescription = nil
+            readerDescriptionSource = nil
+            return
+        }
+        // Opening an article comes by here several times with the same texts.
+        let source = [bookmarkDetail.description, articleContent]
+        guard source != readerDescriptionSource else { return }
+        readerDescriptionSource = source
+        readerDescription = ReaderDescription.text(for: source[0], articleHTML: source[1])
     }
 
     /// Opens the reader. A cached article is shown at once and the server is only

@@ -18,15 +18,20 @@ enum ReaderDescription {
     private static func plainText(_ description: String) -> String {
         description
             .replacingOccurrences(of: tag("br"), with: "\n", options: [.regularExpression, .caseInsensitive])
-            .replacingOccurrences(of: "(\\s*" + tag("p|div|li|ul|ol|blockquote|h[1-6]") + ")+\\s*", with: "\n", options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: tag("p|div|li|ul|ol|blockquote|h[1-6]"), with: blockEdge, options: [.regularExpression, .caseInsensitive])
+            .replacingOccurrences(of: "(?<!\\s)\\s*+\(blockEdge)[\\s\(blockEdge)]*+", with: "\n", options: .regularExpression)
             .replacingOccurrences(of: tag("a|b|i|u|em|strong|small|span|code|sub|sup|img"), with: "", options: [.regularExpression, .caseInsensitive])
             .decodingEntities
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Stands for the start or end of a block until the whitespace around it is folded.
+    private static let blockEdge = "\u{1}"
+
     /// Matches only known tags with proper attributes, a comparison like `a<b && c>d` stays.
+    /// Nothing in it is retried, or long whitespace runs would freeze the reader.
     private static func tag(_ names: String) -> String {
-        "</?(\(names))(\\s+[a-z-]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s\"'>]+))*\\s*/?>"
+        "</?(\(names))(\\s++[a-z-]++\\s*+=\\s*+(\"[^\"]*+\"|'[^']*+'|[^\\s\"'<>]++))*+\\s*+/?>"
     }
 
     private static func repeatsOpening(_ text: String, of articleHTML: String) -> Bool {
@@ -60,8 +65,30 @@ enum ReaderDescription {
 }
 
 private extension String {
+    /// The usual entities. The HTML parser knows all of them, but takes a millisecond for each.
+    static let commonEntities = [
+        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": "\u{A0}",
+        "hellip": "…", "ndash": "\u{2013}", "mdash": "\u{2014}", "bull": "•", "middot": "·",
+        "lsquo": "‘", "rsquo": "’", "sbquo": "‚", "ldquo": "“", "rdquo": "”", "bdquo": "„",
+        "laquo": "«", "raquo": "»", "auml": "ä", "ouml": "ö", "uuml": "ü", "szlig": "ß",
+        "Auml": "Ä", "Ouml": "Ö", "Uuml": "Ü", "aring": "å", "Aring": "Å", "eacute": "é"
+    ]
+
     /// One by one, because parsing the whole text as HTML would swallow its line breaks.
     var decodingEntities: String {
-        replacing(/&(#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/) { String($0.output.0).stripHTML }
+        var known = Self.commonEntities
+        return replacing(/&(#[0-9]+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/) { match in
+            let name = String(match.output.1)
+            let text = known[name] ?? name.numericEntity ?? String(match.output.0).stripHTML
+            known[name] = text
+            return text
+        }
+    }
+
+    /// Control codes are left to the parser, browsers read some of them as Windows-1252.
+    var numericEntity: String? {
+        let code = hasPrefix("#x") ? UInt32(dropFirst(2), radix: 16) : UInt32(dropFirst())
+        guard hasPrefix("#"), let code, code < 128 ? code >= 32 : code >= 160 else { return nil }
+        return Unicode.Scalar(code).map { String(Character($0)) }
     }
 }
