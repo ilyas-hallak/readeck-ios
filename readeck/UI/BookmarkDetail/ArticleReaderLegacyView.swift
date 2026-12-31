@@ -146,11 +146,14 @@ struct ArticleReaderLegacyView: View {
                             }
                             VStack(alignment: .leading, spacing: 16) {
                             Color.clear.frame(width: geometry.size.width, height: viewModel.hasVisibleHeroImage ? headerHeight : 84)
-                            titleSection
-                            Divider().padding(.horizontal)
-                            if showJumpToProgressButton {
-                                JumpButton(containerHeight: geometry.size.height)
+                            VStack(alignment: .leading, spacing: 16) {
+                                titleSection
+                                Divider().padding(.horizontal)
+                                if showJumpToProgressButton {
+                                    JumpButton(containerHeight: geometry.size.height)
+                                }
                             }
+                            .reportsReaderHeader()
                             if let settings = viewModel.settings, !viewModel.articleContent.isEmpty {
                                 WebView(
                                     htmlContent: viewModel.articleContent,
@@ -505,7 +508,6 @@ struct ArticleReaderLegacyView: View {
             }
         }
         .padding(.horizontal)
-        .reportsReaderHeader()
     }
 
     // The page background now carries the theme, so the card needs its own tint to
@@ -739,11 +741,14 @@ struct ArticleReaderLegacyView: View {
     @ViewBuilder
     func JumpButton(containerHeight: Double) -> some View {
         Button(action: {
-            let maxOffset = max(scrollBox.initialContentEndPosition - containerHeight, 0)
-            let offset = maxOffset * (Double(viewModel.readProgress) / 100.0)
+            // Hidden first, because it takes its height out of the content.
+            showJumpToProgressButton = false
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                scrollPosition = ScrollPosition(y: offset)
-                showJumpToProgressButton = false
+                scrollPosition = ScrollPosition(y: ScrollTracker.offset(
+                    forReadProgress: viewModel.readProgress,
+                    contentEnd: scrollBox.initialContentEndPosition,
+                    containerHeight: containerHeight
+                ))
             }
         }) {
             Text("Jump to last read position (\(viewModel.readProgress)%)")

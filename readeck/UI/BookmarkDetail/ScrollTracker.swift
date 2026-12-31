@@ -108,6 +108,11 @@ struct ScrollTracker {
         accumulatedScrollDown = 0
     }
 
+    /// Where to scroll so that `update` reports this progress in percent.
+    static func offset(forReadProgress percent: Int, contentEnd: Double, containerHeight: Double) -> Double {
+        max(contentEnd - containerHeight, 0) * Double(percent) / 100
+    }
+
     // MARK: - Private
 
     private mutating func updateToolbar(endPosition: CGFloat, scrolled: CGFloat, containerHeight: CGFloat) -> Bool? {
@@ -169,7 +174,7 @@ struct ReaderScrollMetrics: Equatable {
     var headerEnd: Double = 0
 }
 
-/// Notices when the header with title, description and note gets taller or shorter.
+/// Notices when the header with title, description, note and jump button gets taller or shorter.
 struct ReaderHeaderTracker {
     private var height: Double?
     private var pendingOffset: Double?

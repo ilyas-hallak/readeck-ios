@@ -120,6 +120,36 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertNil(header.offset(after: 100, metrics: metrics))
     }
 
+    func testJumpingToTheLastPositionKeepsTheProgress() {
+        let container = 750.0
+        let button = 68.0
+        var percent = 50
+        for _ in 1...4 {
+            var header = ReaderHeaderTracker()
+            var tracker = ScrollTracker()
+            var progress: Double?
+            // Opened, the button appears, a tap hides it, and only then the reader jumps.
+            for (height, isJump) in [(300.0, false), (300 + button, false), (300, false), (300, true)] {
+                let scrolled = isJump ? ScrollTracker.offset(
+                    forReadProgress: percent, contentEnd: tracker.initialContentEndPosition, containerHeight: container
+                ) : 0
+                let metrics = ReaderScrollMetrics(
+                    endPosition: 1300 + height - scrolled,
+                    scrolled: scrolled,
+                    headerHeight: height,
+                    headerEnd: 100 + height - scrolled
+                )
+                let shift = header.shift(for: metrics)
+                tracker.headerHeightChanged(by: shift)
+                XCTAssertNil(header.offset(after: shift, metrics: metrics), "Nothing may move the jump")
+                progress = tracker.update(endPosition: metrics.endPosition, containerHeight: container).readingProgress
+            }
+            XCTAssertEqual(progress ?? -1, Double(percent) / 100, accuracy: 0.001)
+            percent = Int(((progress ?? 0) * 100).rounded())
+        }
+        XCTAssertEqual(percent, 50)
+    }
+
     func testJumpIntoTheArticleCountsTheHeader() {
         var header = ReaderHeaderTracker()
         _ = header.shift(for: ReaderScrollMetrics(scrolled: 200, headerHeight: 900, headerEnd: 1000))
