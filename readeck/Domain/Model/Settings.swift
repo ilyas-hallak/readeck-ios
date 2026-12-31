@@ -50,7 +50,7 @@ struct Settings {
     var webViewIdentifier: String {
         let parts: [String] = [
             fontFamily?.rawValue ?? "system",
-            "\(fontSizeNumeric ?? 20)",
+            fontSizeNumeric.map { "\($0)" } ?? fontSize?.rawValue ?? "default",
             "\(horizontalMargin ?? 16)",
             "\(lineHeight ?? 1.4)",
             "\(customCSS?.hashValue ?? 0)",
