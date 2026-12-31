@@ -6,7 +6,7 @@ final class ScrollTrackerTests: XCTestCase {
     /// A tracker for an article that already has its real height.
     private func makeTracker() -> ScrollTracker {
         var tracker = ScrollTracker()
-        tracker.contentHeightChanged(to: .settled)
+        tracker.contentWasMeasured()
         return tracker
     }
 
@@ -22,7 +22,7 @@ final class ScrollTrackerTests: XCTestCase {
             XCTAssertFalse(result.shouldUpdateProgress)
         }
 
-        tracker.contentHeightChanged(to: .settled)
+        tracker.contentWasMeasured()
         let result = tracker.update(endPosition: 8000, containerHeight: 940)
         XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.001)
         XCTAssertFalse(result.shouldUpdateProgress)
@@ -32,27 +32,14 @@ final class ScrollTrackerTests: XCTestCase {
         var tracker = ScrollTracker()
 
         _ = tracker.update(endPosition: 1000, containerHeight: 700)
-        tracker.contentHeightChanged(to: .settled)
+        tracker.contentWasMeasured()
 
         let result = tracker.update(endPosition: 850, containerHeight: 700)
         XCTAssertEqual(result.readingProgress ?? -1, 0, accuracy: 0.001)
     }
 
-    func testMeasuredArticleThatFitsIsFullyRead() {
-        var tracker = ScrollTracker()
-
-        _ = tracker.update(endPosition: 500, containerHeight: 700)
-        tracker.contentHeightChanged(to: .settled)
-
-        // The article is exactly as tall as the placeholder, so no new position comes in
-        let result = tracker.updateAtCurrentPosition()
-        XCTAssertEqual(result.readingProgress ?? -1, 1, accuracy: 0.001)
-        XCTAssertTrue(result.shouldUpdateProgress)
-    }
-
     func testArticleGrowingWithSlowImagesIsNotRead() {
-        var tracker = ScrollTracker()
-        tracker.contentHeightChanged(to: .loading)
+        var tracker = makeTracker()
 
         // Only the text is there and fits, the images follow
         XCTAssertNil(tracker.update(endPosition: 700, containerHeight: 750).readingProgress)
@@ -61,35 +48,9 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertEqual(grown.readingProgress ?? -1, 0, accuracy: 0.001)
         XCTAssertFalse(grown.shouldUpdateProgress)
 
-        tracker.contentHeightChanged(to: .settled)
-        XCTAssertEqual(tracker.updateAtCurrentPosition().readingProgress ?? -1, 0, accuracy: 0.001)
-        XCTAssertEqual(tracker.update(endPosition: 750, containerHeight: 750).readingProgress ?? -1, 1, accuracy: 0.001)
-    }
-
-    func testEndOfUnfinishedArticleIsNotFullyRead() {
-        var tracker = ScrollTracker()
-        tracker.contentHeightChanged(to: .loading)
-
-        _ = tracker.update(endPosition: 1500, containerHeight: 750)
-        XCTAssertLessThan(tracker.update(endPosition: 750, containerHeight: 750).readingProgress ?? 1, 0.995)
-
-        // The images arrive while the reader is back at the top
-        XCTAssertEqual(tracker.update(endPosition: 3000, containerHeight: 750).readingProgress ?? -1, 0, accuracy: 0.001)
-    }
-
-    func testArticleOutgrowingTheScreenIsNoLongerRead() {
-        var tracker = makeTracker()
-
-        XCTAssertEqual(tracker.update(endPosition: 700, containerHeight: 750).readingProgress ?? -1, 1, accuracy: 0.001)
-        XCTAssertEqual(tracker.update(endPosition: 3000, containerHeight: 750).readingProgress ?? -1, 0, accuracy: 0.001)
-    }
-
-    func testEstimatedHeightReportsNoProgress() {
-        var tracker = ScrollTracker()
-        tracker.contentHeightChanged(to: .estimated)
-
-        XCTAssertNil(tracker.update(endPosition: 700, containerHeight: 750).readingProgress)
-        XCTAssertNil(tracker.update(endPosition: 3000, containerHeight: 750).readingProgress)
+        let end = tracker.update(endPosition: 750, containerHeight: 750)
+        XCTAssertEqual(end.readingProgress ?? -1, 1, accuracy: 0.001)
+        XCTAssertTrue(end.shouldUpdateProgress)
     }
 
     // MARK: - Reading Progress
@@ -190,33 +151,15 @@ final class ScrollTrackerTests: XCTestCase {
         XCTAssertTrue(result.shouldUpdateProgress, "Reaching the end must be persisted")
     }
 
-    func testFullyVisibleContentReportsFullProgress() {
+    func testArticleThatFitsReportsNoProgress() {
         var tracker = makeTracker()
 
-        // Content was measured while it was taller than the container
-        _ = tracker.update(endPosition: 1000, containerHeight: 700)
-        // Container grows past the content - the first call after a container change is skipped
-        _ = tracker.update(endPosition: 1000, containerHeight: 1100)
-
-        let result = tracker.update(endPosition: 1000, containerHeight: 1100)
-        XCTAssertEqual(result.readingProgress ?? -1, 1.0, accuracy: 0.01,
-                       "Content that fits on screen is fully read")
-        XCTAssertTrue(result.shouldUpdateProgress)
-        XCTAssertEqual(result.isToolbarVisible, true)
-    }
-
-    func testFullyVisibleContentUpdatesProgressOnlyOnce() {
-        var tracker = makeTracker()
-
-        _ = tracker.update(endPosition: 1000, containerHeight: 700)
-        _ = tracker.update(endPosition: 1000, containerHeight: 1100)
-
-        let first = tracker.update(endPosition: 1000, containerHeight: 1100)
-        XCTAssertTrue(first.shouldUpdateProgress)
-
-        let second = tracker.update(endPosition: 1000, containerHeight: 1100)
-        XCTAssertEqual(second.readingProgress ?? -1, 1.0, accuracy: 0.01)
-        XCTAssertFalse(second.shouldUpdateProgress, "100% should only be sent once")
+        for _ in 1...2 {
+            let result = tracker.update(endPosition: 500, containerHeight: 700)
+            XCTAssertNil(result.readingProgress, "Opening an article is not reading it")
+            XCTAssertFalse(result.shouldUpdateProgress)
+            XCTAssertEqual(result.isToolbarVisible, true)
+        }
     }
 
     func testShortContentKeepsToolbarPinned() {

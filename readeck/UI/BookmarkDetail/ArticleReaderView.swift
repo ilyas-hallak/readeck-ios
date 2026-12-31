@@ -294,13 +294,10 @@ struct ArticleReaderView: View {
         }
     }
 
-    private func articleHeightChanged(to height: Double, state: ContentHeightState) {
-        scrollTrackerBox.tracker.contentHeightChanged(to: state)
+    private func articleHeightChanged(to height: Double) {
+        scrollTrackerBox.tracker.contentWasMeasured()
         if webViewHeight != height {
             webViewHeight = height
-        } else {
-            // As tall as before, so no layout change reports the position.
-            apply(scrollTrackerBox.tracker.updateAtCurrentPosition())
         }
     }
 

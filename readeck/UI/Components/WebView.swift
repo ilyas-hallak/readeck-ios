@@ -4,7 +4,7 @@ import WebKit
 struct WebView: UIViewRepresentable {
     let htmlContent: String
     let settings: Settings
-    let onHeightChange: (Double, ContentHeightState) -> Void
+    let onHeightChange: (Double) -> Void
     var onScroll: ((Double) -> Void)?
     var selectedAnnotationId: String?
     var onAnnotationCreated: ((String, String, Int, Int, String, String) -> Void)?
@@ -329,18 +329,15 @@ struct WebView: UIViewRepresentable {
             \(cleanedHTML)
             <script>
                 let lastHeight = 0;
-                let wasSettled = false;
                 let heightUpdateTimeout = null;
                 let scrollTimeout = null;
                 let isScrolling = false;
 
                 function updateHeight() {
                     const height = document.body.scrollHeight;
-                    const isSettled = \(ContentHeightState.isSettledScript);
-                    if ((Math.abs(height - lastHeight) > 5 || isSettled !== wasSettled) && !isScrolling) {
+                    if (Math.abs(height - lastHeight) > 5 && !isScrolling) {
                         lastHeight = height;
-                        wasSettled = isSettled;
-                        window.webkit.messageHandlers.heightUpdate.postMessage({ height, isSettled });
+                        window.webkit.messageHandlers.heightUpdate.postMessage(height);
                     }
                 }
 
@@ -354,7 +351,6 @@ struct WebView: UIViewRepresentable {
 
                 document.querySelectorAll('img').forEach(img => {
                     img.addEventListener('load', debouncedHeightUpdate);
-                    img.addEventListener('error', debouncedHeightUpdate);
                 });
 
                 // Scroll to selected annotation
@@ -732,7 +728,7 @@ struct WebView: UIViewRepresentable {
 
 final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     // Callbacks
-    var onHeightChange: ((Double, ContentHeightState) -> Void)?
+    var onHeightChange: ((Double) -> Void)?
     var onScroll: ((Double) -> Void)?
     var onAnnotationCreated: ((String, String, Int, Int, String, String) -> Void)?
     var onAnnotationTapped: ((String) -> Void)?
@@ -747,8 +743,6 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     // Height management
     var lastHeight: Double = 0
     var pendingHeight: Double = 0
-    private var lastHeightState = ContentHeightState.estimated
-    private var pendingHeightState = ContentHeightState.estimated
     var heightUpdateTimer: Timer?
 
     // Scroll management
@@ -781,10 +775,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if message.name == "heightUpdate", let body = message.body as? [String: Any], let height = body["height"] as? Double {
-            let state: ContentHeightState = body["isSettled"] as? Bool == true ? .settled : .loading
+        if message.name == "heightUpdate", let height = message.body as? Double {
             DispatchQueue.main.async {
-                self.handleHeightUpdate(height: height, state: state)
+                self.handleHeightUpdate(height: height)
             }
         }
         if message.name == "scrollProgress", let progress = message.body as? Double {
@@ -815,10 +808,9 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         }
     }
 
-    private func handleHeightUpdate(height: Double, state: ContentHeightState) {
+    private func handleHeightUpdate(height: Double) {
         // Store the pending height
         pendingHeight = height
-        pendingHeightState = state
 
         // If we're actively scrolling, defer the height update
         if isScrolling {
@@ -826,7 +818,7 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         }
 
         // Apply height update immediately if not scrolling
-        applyPendingHeight()
+        applyHeightUpdate(height: height)
     }
 
     private func handleScrollProgress(progress: Double) {
@@ -860,25 +852,27 @@ final class WebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMessageH
         scrollVelocity = 0
 
         // Apply any pending height update after scrolling ends
-        if pendingHeight != lastHeight || pendingHeightState != lastHeightState, pendingHeight > 0 {
+        if pendingHeight != lastHeight && pendingHeight > 0 {
             // Add small delay to ensure scroll has fully stopped
             heightUpdateTimer?.invalidate()
             heightUpdateTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.applyPendingHeight()
+                    guard let self else { return }
+                    self.applyHeightUpdate(height: self.pendingHeight)
                 }
             }
         }
     }
 
-    private func applyPendingHeight() {
-        // Ignore tiny height changes that cause flicker
-        let isSameHeight = abs(pendingHeight - lastHeight) < 5
-        if isSameHeight, pendingHeightState == lastHeightState { return }
+    private func applyHeightUpdate(height: Double) {
+        // Only update if height actually changed significantly
+        let heightDifference = abs(height - lastHeight)
+        if heightDifference < 5 { // Ignore tiny height changes that cause flicker
+            return
+        }
 
-        if !isSameHeight { lastHeight = pendingHeight }
-        lastHeightState = pendingHeightState
-        onHeightChange?(lastHeight, pendingHeightState)
+        lastHeight = height
+        onHeightChange?(height)
     }
 
     func cleanup() {

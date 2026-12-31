@@ -350,13 +350,10 @@ struct ArticleReaderLegacyView: View {
         }
     }
 
-    private func articleHeightChanged(to height: Double, state: ContentHeightState) {
-        scrollBox.tracker.contentHeightChanged(to: state)
+    private func articleHeightChanged(to height: Double) {
+        scrollBox.tracker.contentWasMeasured()
         if webViewHeight != height {
             webViewHeight = height
-        } else {
-            // As tall as before, so no layout change reports the position.
-            apply(scrollBox.tracker.updateAtCurrentPosition())
         }
     }
 
@@ -437,7 +434,7 @@ struct ArticleReaderLegacyView: View {
     @ViewBuilder
     private var contentSection: some View {
         if let settings = viewModel.settings, !viewModel.articleContent.isEmpty {
-            WebView(htmlContent: viewModel.articleContent, settings: settings) { height, _ in
+            WebView(htmlContent: viewModel.articleContent, settings: settings) { height in
                 withAnimation(.easeInOut(duration: 0.1)) {
                     webViewHeight = height
                 }
