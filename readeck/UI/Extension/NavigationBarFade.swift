@@ -73,9 +73,10 @@ final class NavigationBarFaderView: UIView {
     private func applyFade(animated: Bool) {
         guard let bar = navigationController?.navigationBar else { return }
         let alpha = isFaded ? 0.0 : 1.0
-        // Slides the bar up behind the status bar while it fades. Its bottom edge ends where
-        // the status bar ends, so the progress line in the reader can move along with it.
-        let transform: CGAffineTransform = isFaded ? CGAffineTransform(translationX: 0, y: -bar.bounds.height) : .identity
+        // Slides the bar all the way off screen. UIKit sets the alpha back to 1 on trait changes,
+        // for example for the app switcher snapshots, and a bar behind the clock would show up.
+        let barBottom = bar.center.y + bar.bounds.height / 2
+        let transform: CGAffineTransform = isFaded ? CGAffineTransform(translationX: 0, y: -barBottom) : .identity
         guard animated else {
             bar.alpha = alpha
             bar.transform = transform
