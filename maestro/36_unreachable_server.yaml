@@ -23,3 +23,7 @@ tags:
     visible: "Try Again"
     timeout: 45000
 - takeScreenshot: unreachable_server
+- tapOn: "Try Again"
+- extendedWaitUntil:
+    visible: "Try Again"
+    timeout: 45000

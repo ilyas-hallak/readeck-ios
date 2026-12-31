@@ -327,6 +327,40 @@ struct BookmarksViewModelTests {
         #expect(vm.isNetworkError == false)
     }
 
+    @Test("Trying again after a failed first load counts as a first load")
+    func retryAfterFailedFirstLoadIsInitialLoading() async {
+        let (vm, factory) = createSUT()
+        factory.mockGetBookmarks.result = .failure(URLError(.cannotConnectToHost))
+        await vm.loadBookmarks()
+        #expect(vm.isInitialLoading == false)
+
+        factory.mockGetBookmarks.holdNextCall = true
+        let retry = Task { await vm.retryLoading() }
+        while factory.mockGetBookmarks.heldCall == nil { await Task.yield() }
+        #expect(vm.isInitialLoading == true)
+
+        factory.mockGetBookmarks.releaseHeldCall()
+        await retry.value
+        #expect(vm.isInitialLoading == false)
+        #expect(vm.errorMessage != nil)
+    }
+
+    @Test("A load cancelled with its view is not reported as an error")
+    func cancelledLoadIsNoError() async {
+        let (vm, factory) = createSUT()
+        factory.mockGetBookmarks.result = .failure(URLError(.cancelled))
+        factory.mockGetBookmarks.holdNextCall = true
+        let load = Task { await vm.loadBookmarks() }
+        while factory.mockGetBookmarks.heldCall == nil { await Task.yield() }
+
+        load.cancel()
+        factory.mockGetBookmarks.releaseHeldCall()
+        await load.value
+
+        #expect(vm.errorMessage == nil)
+        #expect(vm.isLoading == false)
+    }
+
     // MARK: - Mutation Error Paths
 
     @Test("Archive failure sets an error message")
